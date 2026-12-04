@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#04060d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Skyfall">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Skyfall Defense is a free browser 3D endless aerial defense game. Build automatic turrets, read the radar, expand your land and survive the night sky. Plays in portrait on mobile.">
+<meta name="robots" content="index,follow">
+<meta name="author" content="K.G.Z">
+<link rel="canonical" href="https://YOUR-DOMAIN.com/">
+<!-- Google Search Console: paste your verification tag here if you choose the HTML tag method -->
+<!-- <meta name="google-site-verification" content="PASTE_CODE_HERE"> -->
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/icons/icon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Skyfall Defense">
+<meta property="og:title" content="Skyfall Defense - Endless 3D Aerial Defense">
+<meta property="og:description" content="Build automatic turrets, read the radar and survive endless invasions from the night sky.">
+<meta property="og:url" content="https://YOUR-DOMAIN.com/">
+<meta property="og:image" content="https://YOUR-DOMAIN.com/icons/og-image.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Skyfall Defense">
+<meta name="twitter:description" content="Endless 3D aerial defense game for your browser.">
+<meta name="twitter:image" content="https://YOUR-DOMAIN.com/icons/og-image.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "Skyfall Defense", "url": "https://YOUR-DOMAIN.com/", "image": "https://YOUR-DOMAIN.com/icons/og-image.png", "description": "Free browser 3D endless aerial defense game.", "genre": ["Strategy", "Tower defense"], "gamePlatform": "Web browser", "applicationCategory": "Game", "operatingSystem": "Any", "playMode": "SinglePlayer", "author": {"@type": "Organization", "name": "K.G.Z"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+
+<title>Skyfall Defense</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Rajdhani:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud" class="scr">
+ <div>
+  <div class="top">
+   <div class="stat pn chamf"><small>Survive</small><b id="hT">0:00</b></div>
+   <div class="stat pn chamf"><small>Score</small><b id="hS">0</b></div>
+   <div class="stat pn chamf" id="ccw"><small>Command core</small><b id="hCC" style="font-size:13px">100%</b><div class="bar"><i id="hCCb"></i></div></div>
+   <button class="ibtn pn chamf" id="bPause" aria-label="Pause">II</button>
+  </div>
+  <div class="top" style="margin-top:5px">
+   <div class="stat pn chamf" style="flex:1"><small>Credits</small><b id="hC" style="color:var(--am)">0</b></div>
+   <div class="stat pn chamf" style="flex:1"><small>Power</small><b id="hP">0/0</b></div>
+   <div class="stat pn chamf" style="flex:1"><small>Land</small><b id="hL" style="font-size:13px">Outpost</b></div>
+  </div>
+ </div>
+ <div class="mid">
+  <div id="notes"></div>
+  <div class="rw"><canvas id="radar" width="208" height="208"></canvas></div>
+ </div>
+ <div>
+  <div id="ability"></div>
+  <div class="botrow">
+   <div id="bottom"></div>
+   <button id="bMode">SKY<br>MODE</button>
+  </div>
+ </div>
+</div>
+
+<div id="home" class="scr on">
+ <div class="tp"><div class="rp pn chamf">RESEARCH <b id="hRP">0</b></div><div class="rp pn chamf" style="color:var(--cy)" id="hBest">BEST 0</div></div>
+ <div class="logo">
+  <svg viewBox="0 0 64 64" fill="none" stroke="#3de2ff" stroke-width="2.5" stroke-linejoin="miter"><polygon points="32,4 58,19 58,45 32,60 6,45 6,19"/><polygon points="32,14 49,24 49,40 32,50 15,40 15,24" stroke="#7affd4" stroke-width="2"/><path d="M32 20 L40 38 H24 Z" fill="#3de2ff" stroke="none"/><path d="M32 2 V12 M4 32 H12" stroke="#ffb53d"/></svg>
+  <h1>SKYFALL<span>DEFENSE</span></h1>
+  <p>Hold the line beneath an endless night</p>
+ </div>
+ <div class="menu">
+  <button id="bPlay">DEPLOY</button>
+  <div class="grid2">
+   <button class="mb" data-m="research"><svg data-ic="atom"></svg>RESEARCH</button>
+   <button class="mb" data-m="blue"><svg data-ic="chip"></svg>BLUEPRINTS</button>
+   <button class="mb" data-m="chal"><svg data-ic="flag"></svg>CHALLENGES</button>
+   <button class="mb" data-m="rec"><svg data-ic="trophy"></svg>RECORDS</button>
+  </div>
+  <button class="mb" data-m="set" style="width:100%"><svg data-ic="gear"></svg>SETTINGS</button>
+  <div class="foot"><img src="icons/icon-32.png" width="22" height="22" alt="K.G.Z" style="vertical-align:middle;margin-right:6px">K.G.Z · v1.0 · progress saves on this device</div>
+ </div>
+</div>
+
+<div id="modal" class="scr"><div class="hd"><h2 id="mT"></h2><button class="btn" id="mX" style="flex:none;width:80px">BACK</button></div><div id="mbody"></div></div>
+
+<div id="pause" class="scr"><h2>PAUSED</h2><div class="menu"><button class="btn p" id="pRes" style="padding:15px">RESUME</button><button class="btn" id="pSnd" style="padding:15px">SOUND: ON</button><button class="btn x" id="pQuit" style="padding:15px">ABANDON RUN</button></div></div>
+
+<div id="result" class="scr"><div style="width:100%;max-width:420px;overflow-y:auto;max-height:100%;touch-action:pan-y"><h2 style="text-align:center">CORE LOST</h2><div class="big" id="rScore">0</div><div style="text-align:center;color:var(--dim);margin-bottom:8px;letter-spacing:2px">FINAL SCORE</div><div id="rBody"></div><div class="menu"><button class="btn p" id="rAgain" style="padding:15px;font-size:17px">RESTART</button><button class="btn" id="rHome" style="padding:12px">HOME</button></div></div></div>
+
+<!-- Three.js r128 (replace with a local copy at lib/three.min.js for offline play) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/01-data-save.js"></script>
+<script src="js/02-renderer-models.js"></script>
+<script src="js/03-enemy-models-world.js"></script>
+<script src="js/04-engine-state.js"></script>
+<script src="js/05-enemies-projectiles.js"></script>
+<script src="js/06-turrets-director.js"></script>
+<script src="js/07-camera-run-radar-sound.js"></script>
+<script src="js/08-ui-input.js"></script>
+<script src="js/09-menus-boot.js"></script>
+<noscript>Skyfall Defense needs JavaScript to run.</noscript>
+</body>
+</html>
