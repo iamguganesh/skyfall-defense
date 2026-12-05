@@ -59,7 +59,7 @@ const matCloakL=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:tru
 const matCloakG=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.16,depthWrite:false});
 /* polished silver for defenses (Phong highlights + night-sky reflections), dull gunmetal for land */
 const matMetal=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,specular:0xe6ecf5,shininess:85,reflectivity:.5,combine:THREE.MixOperation});
-const matLand=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,specular:0x15170f,shininess:4});
+const matLand=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,specular:0x5a6470,shininess:38});
 let envRT=null;
 function buildEnv(){
  if(envRT){envRT.dispose();envRT=null}

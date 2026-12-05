@@ -65,12 +65,14 @@ const gridLines=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.Line
 const expandGroup=new THREE.Group();scene.add(expandGroup);expandGroup.visible=false;
 const expMat=new THREE.MeshBasicMaterial({color:0x5dff9a,transparent:true,opacity:.22,depthWrite:false});
 const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+/* night land: about 80% darker, with a glossy sheen so enemy lights reflect on it */
+const LD=.2,dk=c=>new THREE.Color(c).multiplyScalar(LD).getHex();
 const landT=()=>COS.find(c=>c.id===SV.cos)||COS[0];
 /* wide ground all around the base, so the base sits on real earth instead of floating */
 const groundTex=(()=>{try{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#e6e6e6';x.fillRect(0,0,64,64);
  for(let i=0;i<260;i++){const v=150+Math.floor(hash(i*1.7)*105);x.fillStyle='rgb('+v+','+v+','+v+')';x.fillRect(Math.floor(hash(i*3.3+1)*64),Math.floor(hash(i*5.9+2)*64),2,2)}
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(90,90);return t}catch(e){return null}})();
-const groundMat=new THREE.MeshLambertMaterial({color:0x2a3320,map:groundTex||null});
+const groundMat=new THREE.MeshPhongMaterial({color:0x2a3320,map:groundTex||null,specular:0x5a6470,shininess:45});
 const ground=new THREE.Mesh(new THREE.CircleGeometry(340,32),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.2;scene.add(ground);
 let propsMesh=null,propsFor='';
 function buildProps(T){
@@ -78,20 +80,20 @@ function buildProps(T){
  const p=[];
  for(let i=0;i<64;i++){
   const a=hash(i*3.1)*TAU,r=30+hash(i*5.7+1)*58,x=Math.sin(a)*r,z=Math.cos(a)*r,s=.6+hash(i*7.3+2)*1.3;
-  if(T.tr&&i%3===0)p.push(cyl(.12*s,.16*s,1.2*s,5,0x3a2a1c,x,.4*s,z),cone(.95*s,2.3*s,6,T.tr,x,2.0*s,z),cone(.66*s,1.8*s,6,T.tr,x,3.1*s,z));
-  else p.push(oct(.9*s,T.rock,x,.25*s-.1,z,{s:[1.25,.6,1],r:[0,hash(i)*3,0]}));
+  if(T.tr&&i%3===0)p.push(cyl(.12*s,.16*s,1.2*s,5,0x0a0705,x,.4*s,z),cone(.95*s,2.3*s,6,dk(T.tr),x,2.0*s,z),cone(.66*s,1.8*s,6,dk(T.tr),x,3.1*s,z));
+  else p.push(oct(.9*s,dk(T.rock),x,.25*s-.1,z,{s:[1.25,.6,1],r:[0,hash(i)*3,0]}));
  }
  propsMesh=mkMesh(merge(p),2);scene.add(propsMesh);propsFor=T.id;
 }
-function setLandTheme(){const T=landT();if(propsFor!==T.id){groundMat.color.setHex(T.gr);buildProps(T)}}
+function setLandTheme(){const T=landT();if(propsFor!==T.id){groundMat.color.setHex(dk(T.gr));buildProps(T)}}
 function sectionMesh(sx,sz){
  setLandTheme();
  const T=landT(),hw=SW/2,sd=sx*31+sz*17+7;
- const top=new THREE.Color(T.top).multiplyScalar(1+(hash(sd)-.5)*.16).getHex(),tuft=new THREE.Color(T.top).multiplyScalar(1.4).getHex();
- const p=[box(SW-.04,.5,SW-.04,T.soil,0,-.25,0),box(SW-.04,.05,SW-.04,T.rim,0,-.03,0),box(SW-.3,.07,SW-.3,top,0,0,0)];
+ const top=new THREE.Color(T.top).multiplyScalar((1+(hash(sd)-.5)*.16)*LD).getHex(),tuft=new THREE.Color(T.top).multiplyScalar(1.4*LD).getHex();
+ const p=[box(SW-.04,.5,SW-.04,dk(T.soil),0,-.25,0),box(SW-.04,.05,SW-.04,dk(T.rim),0,-.03,0),box(SW-.3,.07,SW-.3,top,0,0,0)];
  for(let i=0;i<9;i++){
   const x=(hash(sd+i*2.1)-.5)*(SW-.8),z=(hash(sd+i*3.7+9)-.5)*(SW-.8);
-  if(i<4)p.push(box(.14+hash(sd+i)*.16,.09,.14+hash(sd+i+4)*.14,T.rock,x,.05,z,{r:[0,hash(sd+i*5)*3,0]}));
+  if(i<4)p.push(box(.14+hash(sd+i)*.16,.09,.14+hash(sd+i+4)*.14,dk(T.rock),x,.05,z,{r:[0,hash(sd+i*5)*3,0]}));
   else p.push(cone(.06,.2+hash(sd+i)*.12,4,tuft,x,.12,z));
  }
  const g=mkMesh(merge(p),2);g.position.set(sx*SW,0,sz*SW);return g;
