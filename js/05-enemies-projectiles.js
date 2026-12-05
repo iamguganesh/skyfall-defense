@@ -19,7 +19,7 @@ function dmgStruct(s,d,x,y,z){
 }
 /* ---------- enemies ---------- */
 const POOL={},ringGeo=new THREE.TorusGeometry(1,.06,4,6),shGeo=new THREE.IcosahedronGeometry(1,1);
-const ringMats={k:new THREE.MeshBasicMaterial({color:0xff9a3d,fog:false}),m:new THREE.MeshBasicMaterial({color:0x3de2ff,fog:false}),e:new THREE.MeshBasicMaterial({color:0xff4dd2,fog:false})};
+const ringMats={k:new THREE.MeshBasicMaterial({color:0xff9a3d,fog:false}),m:new THREE.MeshBasicMaterial({color:0xc7d2e0,fog:false}),e:new THREE.MeshBasicMaterial({color:0xff4dd2,fog:false})};
 const shMat=new THREE.MeshBasicMaterial({color:0x5dff9a,wireframe:true,transparent:true,opacity:.6,fog:false});
 function getEnemy(k){
  const pl=POOL[k]||(POOL[k]=[]);let e=pl.pop();
@@ -230,7 +230,7 @@ function killEnemy(e){
  if(e.cone)e.cone.visible=false;if(e.pool)e.pool.visible=false;e.sring.visible=false;
  if(e.cloak&&!e.vis)setCloak(e,false);
  e.wt=e.wm=d.r>2.5?2.4:.8;e.wr=(Math.random()<.5?-1:1)*rnd(2,5);G.W.push(e);
- puff(e.x,e.y,e.z,8,5,AM,.9,.5,3);ringFx(e.x,e.y,e.z,d.r*2.4,0xffc46a,.4);sfx(d.r>2.5?'bigboom':'boom');addShake(e.x,e.z,d.r>2.5?.5:.05);
+ puff(e.x,e.y,e.z,8,5,AM,.9,.5,3);puff(e.x,e.y,e.z,d.r>2.5?24:9,d.r>2.5?14:9,0xffd9a0,.26,.9,14,3);ringFx(e.x,e.y,e.z,d.r*2.4,0xffc46a,.4);sfx(d.r>2.5?'bigboom':'boom');addShake(e.x,e.z,d.r>2.5?.5:.05);
  if(e.suic){e.suic=0;e.wt=e.wm=.05;if(e.grp)e.grp.alive--;return}
  if(G.demo)return;
  G.kills++;addScore(d.sc*(e.visitor?2:1));

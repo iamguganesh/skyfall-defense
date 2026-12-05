@@ -47,8 +47,8 @@ function fire(s){
  const mx=_v.x,my=_v.y,mz=_v.z,rg=st.rng;
  switch(s.t){
  case'gat':{const v=aimV(mx,my,mz,e,70),fr=V&&V.ab==='slow';
-  shoot({kind:'bul',x:mx,y:my,z:mz,vx:v[0],vy:v[1],vz:v[2],life:rg/70+.3,dmg:st.dmg,dt:st.dt,src:s,ab:V&&V.ab,col:fr?0x8ae8ff:0xffe38a});
-  puff(mx,my,mz,1,2,fr?0x8ae8ff:0xffd06a,.5,.1);sfx('gat');break;}
+  shoot({kind:'bul',x:mx,y:my,z:mz,vx:v[0],vy:v[1],vz:v[2],life:rg/70+.3,dmg:st.dmg,dt:st.dt,src:s,ab:V&&V.ab,col:fr?0xcfe3f2:0xffe38a});
+  puff(mx,my,mz,1,2,fr?0xcfe3f2:0xffd06a,.5,.1);sfx('gat');break;}
  case'can':
   if(V&&V.ab==='chain'){
    let cur=e,d=st.dmg;const hit=new Set([e]);beam(mx,my,mz,cur.x,cur.y,cur.z,0xd9c8ff,.16,.18);
@@ -75,10 +75,10 @@ function fire(s){
   for(const t of s.tgs){beam(mx,my,mz,t.x,t.y,t.z,0xffd27a,.05,.05);hitEnemy(t,st.dmg*(t.k==='drn'?3:1),'k',s);puff(t.x,t.y,t.z,1,2,0xffd27a,.4,.15)}
   sfx('gat');break;
  case'tes':{
-  let cur=e,d=st.dmg;const hit=new Set([e]);beam(mx,my,mz,cur.x,cur.y,cur.z,0xb8e8ff,.18,.16);
+  let cur=e,d=st.dmg;const hit=new Set([e]);beam(mx,my,mz,cur.x,cur.y,cur.z,0xdce8f6,.18,.16);
   hitEnemy(e,d,'e',s);e.stun=Math.max(e.stun,.4);
-  for(let i=0;i<4;i++){let nb=null,nd=64;for(const o of G.E){if(hit.has(o))continue;const q=(o.x-cur.x)**2+(o.y-cur.y)**2+(o.z-cur.z)**2;if(q<nd){nd=q;nb=o}}if(!nb)break;hit.add(nb);beam(cur.x,cur.y,cur.z,nb.x,nb.y,nb.z,0xb8e8ff,.14,.18);d*=.8;hitEnemy(nb,d,'e',s);nb.stun=Math.max(nb.stun,.3);cur=nb}
-  puff(mx,my,mz,4,3,0xb8e8ff,.7,.2);sfx('zap');break;}
+  for(let i=0;i<4;i++){let nb=null,nd=64;for(const o of G.E){if(hit.has(o))continue;const q=(o.x-cur.x)**2+(o.y-cur.y)**2+(o.z-cur.z)**2;if(q<nd){nd=q;nb=o}}if(!nb)break;hit.add(nb);beam(cur.x,cur.y,cur.z,nb.x,nb.y,nb.z,0xdce8f6,.14,.18);d*=.8;hitEnemy(nb,d,'e',s);nb.stun=Math.max(nb.stun,.3);cur=nb}
+  puff(mx,my,mz,4,3,0xdce8f6,.7,.2);sfx('zap');break;}
  case'rail':{
   const dx=e.x-mx,dy=e.y-my,dz=e.z-mz,L=Math.hypot(dx,dy,dz)||1,ux=dx/L,uy=dy/L,uz=dz/L;
   beam(mx,my,mz,mx+ux*rg,my+uy*rg,mz+uz*rg,0xdff6ff,.34,.22);
@@ -254,10 +254,10 @@ function lampPass(){
  }
  for(const s of G.S){
   if(s.t==='cc')lampAdd(s.x,3.3,s.z,0xff4d6a,1.8,Math.sin(tm*2.4)>0?1:.15);
-  else if(s.t==='rad')lampAdd(s.x,1.35,s.z,0x3de2ff,1,Math.sin(tm*3+s.x)>0?1:.2);
+  else if(s.t==='rad')lampAdd(s.x,1.35,s.z,0xe8eef6,1,Math.sin(tm*3+s.x)>0?1:.2);
   else if(s.t==='pow')lampAdd(s.x,1.25,s.z,0xffb53d,1,.8);
   else if(s.t==='rpt')lampAdd(s.x,1.95,s.z,0x5dff9a,1,s.rj?(Math.sin(tm*14)>0?1:.3):.7);
-  else if(s.t==='tes')lampAdd(s.x,2.2,s.z,0xb8e8ff,1.3,Math.sin(tm*11+s.x)>.2?1:.35);
+  else if(s.t==='tes')lampAdd(s.x,2.2,s.z,0xdce8f6,1.3,Math.sin(tm*11+s.x)>.2?1:.35);
  }
  lampGeo.setDrawRange(0,LA.n);lampGeo.attributes.position.needsUpdate=true;lampGeo.attributes.aC.needsUpdate=true;lampGeo.attributes.aS.needsUpdate=true;
 }
@@ -301,4 +301,4 @@ function step(dt){
   const bl=G.cc;if(bl&&bl.mesh)bl.mesh.rotation.y=0;
  }
 }
-const domeMesh=new THREE.Mesh(new THREE.IcosahedronGeometry(1,2),new THREE.MeshBasicMaterial({color:0x3de2ff,transparent:true,opacity:.12,wireframe:true,depthWrite:false,fog:false}));domeMesh.visible=false;scene.add(domeMesh);
+const domeMesh=new THREE.Mesh(new THREE.IcosahedronGeometry(1,2),new THREE.MeshBasicMaterial({color:0xaebbd0,transparent:true,opacity:.12,wireframe:true,depthWrite:false,fog:false}));domeMesh.visible=false;scene.add(domeMesh);

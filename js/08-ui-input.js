@@ -114,7 +114,7 @@ function renderSel(){
  const pr=['NEAREST','STRONGEST','FASTEST'][s.pri];
  const rc=repCost(s),isc=s.t==='cc';
  $('bottom').innerHTML=`<div id="sel" class="pn chamf"><h3><span style="color:${rcol(s)}">${sname(s)} <small style="color:var(--dim)">${s.v?RAR[VAR[s.v].r].toUpperCase():''}</small></span><button data-a="close" style="color:var(--dim);font-size:18px;padding:0 4px">✕</button></h3>
- <div class="bar" style="height:11px;margin-top:5px"><i id="selHP" style="width:${s.hp/s.maxhp*100}%"></i></div><div style="font-size:12px;color:var(--dim);margin-top:2px">HEALTH <span id="selHPt">${Math.ceil(s.hp)}/${Math.ceil(s.maxhp)}</span> · LV ${s.lvl}${s.lvl>=5?' MAX':''}</div>
+ <div class="bar" style="height:11px;margin-top:5px"><i id="selHP" style="width:${s.hp/s.maxhp*100}%"></i></div><div style="font-size:12px;color:var(--dim);margin-top:2px">HEALTH <span id="selHPt">${Math.ceil(s.hp)}/${Math.ceil(s.maxhp)}</span> · LV ${s.lvl} ${TIERN[s.lvl]}${s.lvl>=5?' MAX':''}</div>
  <div class="g">${g.map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join('')}</div>
  <div class="row">${att?`<button class="btn" data-a="pri">TARGET: ${pr}</button>`:''}<button class="btn a" data-a="rep">REPAIR ${rc||''}</button>${isc?'':`<button class="btn p" data-a="up">${s.lvl>=5?'MAX':'UPGRADE '+upCost(s)}</button>`}</div>
  ${isc?'':`<div class="row"><button class="btn x" data-a="sell" style="padding:6px">SELL +${Math.round(structCost(s.t,s.v)*.6)}</button></div>`}</div>`;updHUD();
@@ -229,7 +229,7 @@ $('bottom').addEventListener('click',e=>{
   const c=upCost(s);if(s.lvl>=5||c>G.credits){sfx('bad');return}
   G.credits-=c;s.lvl++;const o=s.maxhp;s.st=stats(s);s.maxhp=s.st.hp;s.hp+=s.maxhp-o;
   if(s.t==='shd'){s.shMax=160+60*(s.lvl-1);s.sh=s.shMax;const nr=s.st.rng;s.dome.scale.multiplyScalar(nr/s.R);s.R=nr}
-  puff(s.x,1,s.z,14,4,AM,.6,.6,0,2);sfx('good');slowTick();renderSel();
+  applyUpg(s);ringFx(s.x,.3,s.z,s.w*2.8,0xffd98a,.6,1);flashLight(s.x,1.3,s.z,0xffe0a0,1.6);puff(s.x,1,s.z,22,6,0xffd9a0,.3,.8,10,3);puff(s.x,1,s.z,10,4,AM,.6,.6,0,2);sfx('good');slowTick();renderSel();
  }
  else if(a==='rep'){const c=repCost(s);if(c<=0||c>G.credits){sfx('bad');return}G.credits-=c;s.hp=s.maxhp;G.noRep=0;puff(s.x,1,s.z,10,3,GN,.6,.6,0,2);sfx('good');renderSel()}
  else if(a==='sell'){G.credits+=Math.round(structCost(s.t,s.v)*.6);removeStruct(s,false);G.sel=null;puff(s.x,.5,s.z,12,3,AM,.5,.5);slowTick();refreshPanels()}

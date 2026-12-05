@@ -3,6 +3,7 @@
 const canvas=$('gl');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:SV.q>=2,powerPreference:'high-performance'});
 renderer.setClearColor(0x02030a);
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;
 const scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0x03050c,0.012);
 const camera=new THREE.PerspectiveCamera(58,1,0.1,600);
@@ -91,7 +92,7 @@ const mkMesh=(m,metal)=>{
 };
 /* palette: silver for defenses */
 const SM=0x9ba4af,SL=0xc9d1db,SD=0x4a505a;
-const MT=0x2b3652,PL=0x41537a,DK=0x141a2c,LT=0x8fa6d6,CY=0x3de2ff,AM=0xffb53d,RD=0xff4d6a,GN=0x5dff9a,VI=0xa67bff,WH=0xe8f2ff;
+const MT=0x2b3652,PL=0x41537a,DK=0x141a2c,LT=0x8fa6d6,CY=0xd8dee8,AM=0xffb53d,RD=0xff4d6a,GN=0x5dff9a,VI=0xa67bff,WH=0xe8f2ff;
 /* ---------- structure models: {base, head, muz[x,y,z], hy} ---------- */
 const MODELS={};
 function buildStruct(k){

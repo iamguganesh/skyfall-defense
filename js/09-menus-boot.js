@@ -111,5 +111,7 @@ const pch=document.createElement('div');pch.id='pCh';pch.style.cssText='width:10
 function setK(){const k=renderer.domElement.height/2/Math.tan(camera.fov*Math.PI/360);pMat.uniforms.uK.value=k;lampMat.uniforms.uK.value=k}
 addEventListener('resize',setK);
 const _ap=applyQ;applyQ=function(){_ap();setK()};
-abBtns();applyQ();goHome();requestAnimationFrame(loop);
+abBtns();applyQ();
+{const v=document.createElement('div');v.style.cssText='position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)';canvas.insertAdjacentElement('afterend',v)}
+goHome();requestAnimationFrame(loop);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.mode==='play'&&!G.paused){G.paused=true;$('pSnd').textContent='SOUND: '+(SV.snd?'ON':'OFF');renderChalMini();show('pause',1)}});

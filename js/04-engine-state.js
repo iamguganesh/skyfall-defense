@@ -144,6 +144,35 @@ function rebuildExpand(){
 }
 const expandCost=()=>Math.round(110*Math.pow(1.5,G.secs.size-1)/10)*10;
 function occFree(i,j,w){for(let a=0;a<w;a++)for(let b=0;b<w;b++){if(!hasCell(i+a,j+b)||G.occ.has((i+a)+','+(j+b)))return false}return true}
+/* soft contact shadow under every building */
+const shadTex=(()=>{try{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,2,32,32,32);g.addColorStop(0,'rgba(0,0,0,.85)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)}catch(e){return null}})();
+const shadMat=new THREE.MeshBasicMaterial({map:shadTex||null,transparent:true,depthWrite:false});
+const shadGeo=new THREE.PlaneGeometry(2.3,2.3);
+/* upgrades change the look: armor plates, brass trim, pylons, then a gold elite crown */
+const UPGC={},TIERN=['','STANDARD','REINFORCED','ARMORED','ADVANCED','ELITE'],BR=0xc9a24a,GD=0xe6c15a;
+function upgGeo(w,L){
+ const k=w+'_'+L;if(UPGC[k])return UPGC[k];
+ const R=w===2?1.3:.62,n=w===2?10:6,p=[];
+ for(let i=0;i<n;i++){const a=i*TAU/n;p.push(box(w===2?.5:.3,.26,.08,i%2?SL:SM,Math.sin(a)*R,.2,Math.cos(a)*R,{r:[0,a,0]}))}
+ if(L>=3){
+  p.push(tor(R*1.02,.035,BR,0,.07,0));
+  for(const sx of[-1,1])p.push(box(.16,.16,.34,SD,sx*(R+.06),.3,0),box(.18,.04,.36,BR,sx*(R+.06),.4,0));
+ }
+ if(L>=4){
+  for(const sx of[-1,1])for(const sz of[-1,1]){const x=sx*R*.78,z=sz*R*.78;p.push(cyl(.035,.06,w===2?1.0:.7,5,SL,x,w===2?.5:.35,z),box(.09,.09,.09,0xfff1d0,x,w===2?1.04:.74,z,{glow:1}))}
+ }
+ if(L>=5){
+  p.push(tor(R*1.1,.05,0xffd98a,0,.06,0,{glow:1}),tor(R*.9,.03,GD,0,.14,0));
+  for(const sx of[-1,1])for(const sz of[-1,1])p.push(cone(.1,.34,4,GD,sx*R*1.05,.2,sz*R*1.05));
+ }
+ return UPGC[k]=merge(p);
+}
+function applyUpg(s){
+ if(s.upg){s.mesh.remove(s.upg);s.upg=null}
+ if(s.t==='cc')return;
+ if(s.lvl>=2){s.upg=mkMesh(upgGeo(s.w,s.lvl),true);s.mesh.add(s.upg)}
+ if(s.head)s.head.scale.setScalar(1+.045*(s.lvl-1));
+}
 function addStruct(t,v,i,j,lvl,free){
  const b=ST[t],w=t==='cc'?2:b.w,s={t,v:v||null,i,j,w,lvl:lvl||1,alive:1,cd:rnd(0,.5),pri:0,ang:0,sh:0,shMax:0,flash:0,gT:0,gCD:rnd(4,10),smoke:0,bR:0,bF:0,dead:0};
  const c=cellW(i,j);s.x=c[0]+(w-1)*CELL/2;s.z=c[1]+(w-1)*CELL/2;s.y=0;
@@ -153,9 +182,11 @@ function addStruct(t,v,i,j,lvl,free){
  if(M.head){const h=mkMesh(M.head,true);h.position.y=M.hy;h.rotation.order='YXZ';g.add(h);s.head=h;s.hy=M.hy}
  if(t==='shd'){
   const R=stats(s).rng;s.R=R;s.shMax=s.sh=160+60*(s.lvl-1);
-  const dm=new THREE.Mesh(new THREE.IcosahedronGeometry(R,2),new THREE.MeshBasicMaterial({color:s.v==='s_guard'?0xff4dd2:0x3de2ff,transparent:true,opacity:.12,wireframe:true,depthWrite:false,fog:false}));
+  const dm=new THREE.Mesh(new THREE.IcosahedronGeometry(R,2),new THREE.MeshBasicMaterial({color:s.v==='s_guard'?0xff4dd2:0xaebbd0,transparent:true,opacity:.12,wireframe:true,depthWrite:false,fog:false}));
   dm.position.y=0;s.dome=dm;g.add(dm);
  }
+ const sdw=new THREE.Mesh(shadGeo,shadMat);sdw.rotation.x=-Math.PI/2;sdw.position.y=.06;sdw.scale.setScalar(w===2?1.75:1);g.add(sdw);
+ applyUpg(s);
  scene.add(g);
  if(!free&&!G.demo){s.pop=.4;g.scale.setScalar(.01)}
  for(let a=0;a<w;a++)for(let b2=0;b2<w;b2++)G.occ.set((i+a)+','+(j+b2),s);
@@ -168,5 +199,5 @@ function removeStruct(s,boom){
  for(let a=0;a<s.w;a++)for(let b=0;b<s.w;b++)G.occ.delete((s.i+a)+','+(s.j+b));
  const k=G.S.indexOf(s);if(k>=0)G.S.splice(k,1);
  if(G.sel===s)G.sel=null;
- if(boom){puff(s.x,1,s.z,28,7,AM,.8,.8,4,2);puff(s.x,1,s.z,18,4,0x555566,1.2,1.4,-1,3);sfx('crash')}
+ if(boom){puff(s.x,1,s.z,28,7,AM,.8,.8,4,2);puff(s.x,1,s.z,18,4,0x555566,1.2,1.4,-1,3);sfx('crash');puff(s.x,1,s.z,16,9,0xffd9a0,.26,.9,14,3)}
 }
