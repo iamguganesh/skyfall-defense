@@ -95,3 +95,31 @@ button:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
 @keyframes tin{0%{opacity:0;transform:translate(-50%,10px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 @media(max-height:640px){.logo svg{width:52px;height:52px}.logo p{display:none}#radar,.rw{width:84px;height:84px}}
 @media(prefers-reduced-motion:reduce){#bPlay,.note{animation:none}}
+
+/* ---------- motion ---------- */
+.bar i{transition:width .3s ease,background .3s}
+#hud.on .top{animation:slidedown .4s ease-out both}
+#hud.on #ability,#hud.on .botrow{animation:slideup .4s ease-out both}
+@keyframes slidedown{from{transform:translateY(-16px);opacity:0}}
+@keyframes slideup{from{transform:translateY(18px);opacity:0}}
+.bump{animation:bump .28s}
+@keyframes bump{50%{transform:scale(1.2);color:var(--cy)}}
+.card,.btn,.tab,.ab,.mb,#bPlay,#bMode,.ibtn{transition:transform .1s,background .15s,filter .15s}
+.card:active,.btn:active,.tab:active,.ab:active,.mb:active,#bPlay:active,#bMode:active,.ibtn:active{transform:scale(.93)}
+.ab.rdy{animation:ping .7s}
+@keyframes ping{0%{filter:brightness(2.6) drop-shadow(0 0 8px #3de2ff)}100%{filter:none}}
+#flash{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(255,40,70,.6))}
+#flash.on{animation:fl .5s ease-out}
+@keyframes fl{0%{opacity:1}100%{opacity:0}}
+.logo svg{animation:float 4s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-7px)}}
+.logo h1{animation:neon 3.4s ease-in-out infinite}
+@keyframes neon{50%{text-shadow:0 0 34px #3de2ffaa,0 0 4px #3de2ff55}}
+#home .menu>*,#home .logo{animation:slideup .55s ease-out both}
+#home .menu>*:nth-child(2){animation-delay:.08s}
+#home .menu>*:nth-child(3){animation-delay:.16s}
+#home .menu>*:nth-child(4){animation-delay:.24s}
+.scr#modal.on,.scr#pause.on,.scr#result.on{animation:fadein .2s ease-out}
+@keyframes fadein{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.logo svg,.logo h1,#home .menu>*,#home .logo,#hud.on .top,#hud.on #ability,#hud.on .botrow{animation:none}}
+.ibtn{width:36px}.stat{padding:4px 8px}

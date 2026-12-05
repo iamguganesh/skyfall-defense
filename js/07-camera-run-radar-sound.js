@@ -18,13 +18,29 @@ function sfx(n){
  try{SND[n]&&SND[n]()}catch(e){}
 }
 /* ---------- camera: instant-feeling SKY / BASE switch ---------- */
-const CAM={mode:'home',yaw:0,pitch:.8,t:1,fp:new THREE.Vector3(),fq:new THREE.Quaternion(),tp:new THREE.Vector3(),tq:new THREE.Quaternion(),ha:0};
+const CAM={mode:'home',yaw:0,pitch:.6,yv:0,drag:false,cell:null,t:1,fp:new THREE.Vector3(),fq:new THREE.Quaternion(),tp:new THREE.Vector3(),tq:new THREE.Quaternion(),ha:0};
 const _lm=new THREE.Matrix4(),_eu=new THREE.Euler(0,0,0,'YXZ');
 function lookQ(pos,tgt,q){_lm.lookAt(pos,tgt,_up);q.setFromRotationMatrix(_lm)}
+/* SKY camera stands on the ground between the defenses (nearest free cell to the core) */
+function skyCell(){
+ const c=CAM.cell;
+ if(c&&hasCell(c[2],c[3])&&!G.occ.has(c[2]+','+c[3]))return c;
+ const cc=G.cc||{x:0,z:0},tx=cc.x,tz=cc.z+2.6;let best=null,bd=1e9;
+ for(let i=-15;i<=14;i++)for(let j=-15;j<=14;j++){
+  if(!hasCell(i,j)||G.occ.has(i+','+j))continue;
+  const w=cellW(i,j),d=(w[0]-tx)**2+(w[1]-tz)**2;if(d<bd){bd=d;best=[w[0],w[1],i,j]}
+ }
+ return CAM.cell=best||[cc.x,cc.z+2.6,0,0];
+}
+function faceThreat(){
+ const c=skyCell();let best=null,bd=1e9;
+ for(const e of G.E){const d=(e.x-c[0])**2+(e.z-c[1])**2;if(d<bd){bd=d;best=e}}
+ if(best){CAM.yaw=Math.atan2(-(best.x-c[0]),-(best.z-c[1]));CAM.pitch=clamp(Math.atan2(best.y-.85,Math.sqrt(bd))+.25,.05,1.2)}
+}
 function camTarget(){
  const cc=G.cc?G.cc:{x:0,z:0};
  if(CAM.mode==='sky'){
-  CAM.tp.set(cc.x,3.2,cc.z+1.2);_eu.set(CAM.pitch,CAM.yaw,0);CAM.tq.setFromEuler(_eu);return;
+  const c=skyCell();CAM.tp.set(c[0],.85,c[1]);_eu.set(CAM.pitch,CAM.yaw,0);CAM.tq.setFromEuler(_eu);return;
  }
  if(CAM.mode==='home'){
   const a=CAM.ha;CAM.tp.set(cc.x+Math.sin(a)*15,3.4,cc.z+Math.cos(a)*15);lookQ(CAM.tp,_v.set(cc.x,6.5,cc.z),CAM.tq);return;
@@ -41,20 +57,24 @@ function setCam(m){
  if(CAM.mode===m)return;
  CAM.fp.copy(camera.position);CAM.fq.copy(camera.quaternion);CAM.mode=m;CAM.t=m==='home'?1:0;
  expandGroup.visible=m==='base'&&G.expand;gridLines.visible=m==='base';
- if(m==='sky')G.place=null;
+ if(m==='sky'){G.place=null;CAM.yv=0;faceThreat()}
  refreshPanels();
 }
 function updCam(dt){
  if(CAM.mode==='home')CAM.ha+=dt*.08;
+ if(CAM.mode==='sky'&&!CAM.drag&&Math.abs(CAM.yv)>.002){CAM.yaw+=CAM.yv*dt;CAM.yv*=Math.max(0,1-3.5*dt)}
+ const tf=CAM.mode==='sky'?(camera.aspect<.8?80:64):(camera.aspect<.8?64:52);
+ if(Math.abs(camera.fov-tf)>.05){camera.fov+=(tf-camera.fov)*Math.min(1,dt*12);camera.updateProjectionMatrix();setK()}
  camTarget();
  if(CAM.t<1){CAM.t=Math.min(1,CAM.t+dt/.22);const k=1-Math.pow(1-CAM.t,3);camera.position.lerpVectors(CAM.fp,CAM.tp,k);camera.quaternion.slerpQuaternions(CAM.fq,CAM.tq,k)}
  else{camera.position.copy(CAM.tp);camera.quaternion.copy(CAM.tq)}
- const cc=G.cc;if(cc){domeMesh.position.set(cc.x,0,cc.z);let r=8;for(const k of G.secs.keys()){const [a,b]=k.split(',').map(Number);r=Math.max(r,Math.hypot(a*SW,b*SW)+SW*.9)}domeMesh.scale.set(r,r*.7,r)}
+ if(G.shake>.002){const s=G.shake*.5;camera.position.x+=rnd(-s,s);camera.position.y+=rnd(-s,s);camera.position.z+=rnd(-s,s);G.shake*=Math.max(0,1-5*dt)}else G.shake=0;
+ const cc=G.cc;if(cc){domeMesh.position.set(cc.x,0,cc.z);let r=8;for(const k of G.secs.keys()){const [a,b]=k.split(',').map(Number);r=Math.max(r,Math.hypot(a*SW,b*SW)+SW*.9)}const gg=1-Math.pow(1-clamp((6-G.dome)/.35,0,1),3);domeMesh.scale.set(r*gg,r*.7*gg,r*gg)}
 }
 /* ---------- run lifecycle ---------- */
 function clearWorld(){
  for(const s of G.S.slice())removeStruct(s,false);
- for(const e of G.E.slice()){e.alive=0;e.g.visible=false;(POOL[e.k]||(POOL[e.k]=[])).push(e)}G.E.length=0;
+ for(const e of G.E.concat(G.W)){e.alive=0;e.g.visible=false;if(e.pool)e.pool.visible=false;(POOL[e.k]||(POOL[e.k]=[])).push(e)}G.E.length=0;G.W.length=0;G.shake=0;RISE.length=0;
  for(const p of PROJ)p.a=0;for(const b of BEAMS){b.life=0;b.m.visible=false}
  for(const m of G.secs.values())land.remove(m);G.secs.clear();G.occ.clear();parts.l.fill(0);
 }
@@ -114,7 +134,7 @@ function drawRadar(ts){
  rx.beginPath();rx.moveTo(C,12);rx.lineTo(C,196);rx.moveTo(12,C);rx.lineTo(196,C);rx.stroke();
  const sw=ts/700%TAU;rx.fillStyle='rgba(61,226,255,.16)';rx.beginPath();rx.moveTo(C,C);rx.arc(C,C,92,sw-.5,sw);rx.fill();
  const yaw=CAM.mode==='sky'?CAM.yaw:0,cy=Math.cos(yaw),sy=Math.sin(yaw);
- if(CAM.mode==='sky'){rx.fillStyle='rgba(255,181,61,.12)';rx.beginPath();rx.moveTo(C,C);rx.arc(C,C,92,-Math.PI/2-.55,-Math.PI/2+.55);rx.fill()}
+ if(CAM.mode==='sky'){const hf=Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect);rx.fillStyle='rgba(255,181,61,.16)';rx.beginPath();rx.moveTo(C,C);rx.arc(C,C,92,-Math.PI/2-hf,-Math.PI/2+hf);rx.fill()}
  rx.fillStyle='#5dff9a';rx.fillRect(C-4,C-4,8,8);
  const cc=G.cc;if(!cc)return;
  for(const e of G.E){
@@ -131,10 +151,11 @@ function drawRadar(ts){
 }
 /* ---------- main loop with adaptive quality ---------- */
 let last=0,hudT=0,fa=0,fn=0;
-function applyQ(){resize();PRMAX=[110,170,240][QL];initParticles()}
+function applyQ(){resize();PRMAX=[110,170,240][QL];initParticles();buildEnv();applyLights()}
 function loop(ts){
  requestAnimationFrame(loop);
  if(document.hidden){last=ts;return}
+ if(SV.fps&&ts-last<31)return;
  let dt=(ts-last)/1000;last=ts;if(!(dt>0))return;if(dt>.05)dt=.05;
  if(!G.paused||G.mode!=='play')step(G.paused?0:dt);
  updCam(dt);
@@ -142,6 +163,9 @@ function loop(ts){
  radT-=dt;if(radT<=0&&G.mode==='play'){radT=.08;drawRadar(ts)}
  for(const s of G.S){if(s.flash>0&&s.t!=='shd'&&s.mesh)s.mesh.position.y=Math.sin(ts*.08)*.03*(s.flash>0?1:0);else if(s.mesh)s.mesh.position.y=0}
  for(const e of G.E){if(e.flash>0&&e.body.userData.lit&&false)0}
- fa+=dt;fn++;if(fa>3){const avg=fa/fn;fa=0;fn=0;if(avg>1/24&&QL>0&&G.mode!=='over'){QL--;SV.q=QL;applyQ();save();toast('Graphics lowered for smoother play')}}
+ fa+=dt;fn++;if(fa>3){const avg=fa/fn;fa=0;fn=0;if(avg>1/24&&G.mode!=='over'){
+  if(QL>0){QL--;SV.q=QL;applyQ();save();toast('Graphics lowered for smoother play')}
+  else if(!SV.fps){SV.fps=1;save();toast('Battery saver on: 30 FPS')}
+ }}
  renderer.render(scene,camera);
 }

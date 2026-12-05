@@ -27,7 +27,7 @@ function aimV(mx,my,mz,e,sp){
 function updTurret(s,dt){
  const b=ST[s.t];if(!b.dmg)return;
  s.scan-=dt;
- if(s.scan<=0){s.scan=.12;s.tgs=s.t==='flak'?findMany(s,s.v==='f_aegis'?5:3):(s.tg=findOne(s))?[s.tg]:[];s.tg=s.tgs[0]||null}
+ if(s.scan<=0){s.scan=QL===0?.2:.12;s.tgs=s.t==='flak'?findMany(s,s.v==='f_aegis'?5:3):(s.tg=findOne(s))?[s.tg]:[];s.tg=s.tgs[0]||null}
  else if(s.tg&&!s.tg.alive){s.tg=null;s.tgs=[]}
  if(s.tg&&s.head){
   const dx=s.tg.x-s.x,dz=s.tg.z-s.z,hd=Math.hypot(dx,dz),h=s.head;
@@ -74,6 +74,7 @@ function fire(s){
   for(const t of s.tgs){const v=aimV(mx,my,mz,t,58);shoot({kind:'bul',x:mx,y:my,z:mz,vx:v[0],vy:v[1],vz:v[2],life:rg/58+.3,dmg:st.dmg,dt:'k',src:s,col:0xb8ff8a})}
   puff(mx,my,mz,3,2,0xb8ff8a,.6,.15);sfx('gat');break;
  }
+ s.rec=1;if(s.t!=='gat'&&s.t!=='flak')flashLight(mx,my+.3,mz,s.t==='las'?0xc9a8ff:0xffd9a0,.9);
 }
 /* ---------- slow tick: power, radar, boosters, stealth, challenges ---------- */
 function slowTick(){
@@ -97,6 +98,7 @@ function slowTick(){
   if(!v)for(const s of G.S)if(s.t==='rad'&&Math.hypot(s.x-e.x,s.z-e.z)<20+2*s.lvl){v=true;break}
   if(v!==e.vis){e.vis=v;setCloak(e,!v)}
  }
+ pickLightEnemies();
  if(G.demo||G.mode!=='play')return;
  const P=G.chP;P.noRepT=G.noRep;P.noLossT=G.noLoss;P.stage=stageOf(G.secs.size);P.earn=G.earned;
  for(const id of G.ch){
@@ -168,7 +170,7 @@ function director(dt){
  G.t+=dt;G.noRep+=dt;G.noLoss+=dt;G.bestStreak=Math.max(G.bestStreak,G.noLoss);
  if(Math.floor(G.t/60)>G.minute){G.minute++;addScore(100*G.minute);toast('Survived '+G.minute+' min +'+100*G.minute)}
  G.next-=dt;
- if(G.next<=0){G.next=clamp(14-G.t/50,7,14)*rnd(.85,1.15);if(G.E.length<26)spawnGroup()}
+ if(G.next<=0){G.next=clamp(14-G.t/50,7,14)*rnd(.85,1.15);if(G.E.length<[16,22,28][QL])spawnGroup()}
  G.evNext-=dt;if(G.evNext<=0&&G.t>60)startEvent();
  if(G.storm>0){G.storm-=dt;if(G.storm<=0)note('Radar restored','g')}
  if(G.t>=G.bossNext&&!G.boss){G.boss=1;G.bossNext=1e9;note('WARNING: Colossal vessel detected!','d');toast('COLOSSAL VESSEL');sfx('alarm');const a=rnd(0,TAU);spawnEnemy('bos',Math.sin(a)*100+G.cc.x,Math.cos(a)*100+G.cc.z,null)}
@@ -181,6 +183,48 @@ function director(dt){
   d.k*=.5;d.m*=.5;d.e*=.5;
  }
 }
+/* ---------- real lights: nearest enemies and explosions light the silver defenses ---------- */
+let fx=0,fy=5,fz=0,fcol=0xffa060,flashI=0;
+function flashLight(x,y,z,col,i){if(i>=flashI*.7){fx=x;fy=y+1;fz=z;fcol=col}flashI=Math.max(flashI,i)}
+function pickLightEnemies(){
+ const c=G.cc;if(!c)return;const a=[];
+ for(const e of G.E){if(e.cloak&&!e.vis)continue;const d=Math.hypot(e.x-c.x,e.z-c.z);if(d<75)a.push([d,e])}
+ a.sort((p,q)=>p[0]-q[0]);G.le=a.slice(0,eLcount-1).map(x=>x[1]);
+}
+function lightPass(dt){
+ const n=eLcount-1,le=G.le||[],c=G.cc;
+ for(let i=0;i<n;i++){
+  const L=ELIGHTS[i],e=le[i];
+  if(e&&e.alive&&c){
+   const lm=LAMPS[e.k][0],sn=Math.sin(e.yaw),cs=Math.cos(e.yaw),d=Math.hypot(e.x-c.x,e.z-c.z);
+   L.position.set(e.x+lm[0]*cs+lm[2]*sn,e.y+lm[1],e.z-lm[0]*sn+lm[2]*cs);L.color.setHex(lm[3]);
+   L.intensity=Math.min(3.5,.8+e.def.r*.4)*clamp(1.15-d/75,0,1)*(e.stun>0&&Math.random()<.5?.1:1);
+  }else L.intensity*=Math.max(0,1-8*dt);
+ }
+ flashI*=Math.max(0,1-6*dt);if(flashI<.02)flashI=0;
+ const F=ELIGHTS[n];F.position.set(fx,fy,fz);F.color.setHex(fcol);F.intensity=flashI;
+}
+/* ---------- lamps: headlights, nav lights, beacons (rewritten each frame into one buffer) ---------- */
+function lampPass(){
+ LA.n=0;const tm=performance.now()/1000;
+ for(const e of G.E){
+  if(e.cloak&&!e.vis)continue;
+  const L=LAMPS[e.k];if(!L)continue;
+  const sn=Math.sin(e.yaw),cs=Math.cos(e.yaw),fl=e.stun>0?(Math.sin(tm*40)>0?1:.08):1;
+  for(const l of L){
+   let a=fl;if(l[5]===1)a*=Math.sin(tm*3+e.ang)>.1?1:.05;else if(l[5]===2)a*=((tm*2+e.ang)%1)<.12?1:0;
+   if(a<.02)continue;
+   lampAdd(e.x+l[0]*cs+l[2]*sn,e.y+l[1],e.z-l[0]*sn+l[2]*cs,l[3],l[4]*.8,a);
+  }
+  if(e.k==='spc')for(let i=0;i<8;i++){const a=e.yaw+e.spin+i*Math.PI/4;lampAdd(e.x+Math.sin(a)*2.3,e.y-.1,e.z+Math.cos(a)*2.3,i%2?0xffffff:0x40ffb0,1.1,fl)}
+ }
+ for(const s of G.S){
+  if(s.t==='cc')lampAdd(s.x,3.3,s.z,0xff4d6a,1.8,Math.sin(tm*2.4)>0?1:.15);
+  else if(s.t==='rad')lampAdd(s.x,1.35,s.z,0x3de2ff,1,Math.sin(tm*3+s.x)>0?1:.2);
+  else if(s.t==='pow')lampAdd(s.x,1.25,s.z,0xffb53d,1,.8);
+ }
+ lampGeo.setDrawRange(0,LA.n);lampGeo.attributes.position.needsUpdate=true;lampGeo.attributes.aC.needsUpdate=true;lampGeo.attributes.aS.needsUpdate=true;
+}
 /* ---------- per-frame world step ---------- */
 let tickT=0;
 function step(dt){
@@ -190,6 +234,8 @@ function step(dt){
    const M=getModel(s.t),b=ST[s.t];
    if(s.head&&M.spin&&(!b||!b.dmg||!s.tg))s.head.rotation.y+=dt*M.spin;
    if(s.flash>0)s.flash-=dt;
+   if(s.pop>0){s.pop-=dt;const k=clamp(1-s.pop/.4,0,1);s.mesh.scale.setScalar(Math.max(.01,1+2.70158*Math.pow(k-1,3)+1.70158*Math.pow(k-1,2)));if(s.pop<=0){s.pop=0;s.mesh.scale.setScalar(1)}}
+   if(s.rec>0&&s.head){s.rec=Math.max(0,s.rec-dt*7);const kk=-.14*s.rec*s.rec,yy=s.head.rotation.y;s.head.position.x=Math.sin(yy)*kk;s.head.position.z=Math.cos(yy)*kk}
    if(b&&b.dmg>0)updTurret(s,dt);
    if(s.t==='col'&&!G.demo){const V=s.v?VAR[s.v]:null,r=1.2*(1+.3*(s.lvl-1))*(V&&V.colm||1)*Math.min(1,G.pf+.2);G.credits+=r*dt;G.earned+=r*dt}
    if(s.t==='rep'||s.t==='cc'){
@@ -210,7 +256,7 @@ function step(dt){
   if(G.dome>0){G.dome-=dt;domeMesh.visible=G.dome>0;domeMesh.material.opacity=.1+.05*Math.sin(G.t*8)}
   for(const k in G.ab)if(G.ab[k]>0)G.ab[k]-=dt;
  }
- if(G.mode!=='over'||true){updProj(dt)}
+ updProj(dt);updWrecks(dt);updRings(dt);updRise(dt);lampPass();lightPass(dt);
  updParticles(dt);updBeams(dt);
  if(G.mode==='play'||G.mode==='home'){
   const bl=G.cc;if(bl&&bl.mesh)bl.mesh.rotation.y=0;

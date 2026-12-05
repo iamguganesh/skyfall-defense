@@ -14,7 +14,7 @@ function initParticles(){
  pPoints=new THREE.Points(pGeo,pMat);pPoints.frustumCulled=false;scene.add(pPoints);parts.n=0;
 }
 const pMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uK:{value:600}},
- vertexShader:'attribute vec4 aC;attribute float aS;varying vec4 c;uniform float uK;void main(){c=aC;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=aS*uK/max(-mv.z,1.);gl_Position=projectionMatrix*mv;}',
+ vertexShader:'attribute vec4 aC;attribute float aS;varying vec4 c;uniform float uK;void main(){c=aC;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=min(aS*uK/max(-mv.z,1.),150.);gl_Position=projectionMatrix*mv;}',
  fragmentShader:'varying vec4 c;void main(){vec2 p=abs(gl_PointCoord-.5)*2.;float d=p.x+p.y;if(d>1.)discard;gl_FragColor=vec4(c.rgb,c.a*(1.-d*.6));}'});
 function puff(x,y,z,n,spd,col,size,life,grav,up){
  _c.set(col);
@@ -60,11 +60,45 @@ function beam(x1,y1,z1,x2,y2,z2,col,w,life){
  b.life=b.ml=life;b.w=w;b.m.visible=true;
 }
 function updBeams(dt){for(const b of BEAMS){if(b.life<=0)continue;b.life-=dt;if(b.life<=0){b.m.visible=false;continue}const f=b.life/b.ml;b.m.scale.x=b.m.scale.y=b.w*f;b.m.material.opacity=f}}
+/* ---------- glow lamps: headlights, nav lights, engines (ONE draw call) ---------- */
+const LMAX=200,LA={pos:new Float32Array(LMAX*3),col:new Float32Array(LMAX*4),siz:new Float32Array(LMAX),n:0};
+const lampGeo=new THREE.BufferGeometry();
+lampGeo.setAttribute('position',new THREE.BufferAttribute(LA.pos,3));lampGeo.setAttribute('aC',new THREE.BufferAttribute(LA.col,4));lampGeo.setAttribute('aS',new THREE.BufferAttribute(LA.siz,1));
+const lampMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uK:{value:600}},
+ vertexShader:pMat.vertexShader,
+ fragmentShader:'varying vec4 c;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;float a=1.-d;float g=a*a;gl_FragColor=vec4(c.rgb*(.5+g),c.a*(.15+.85*g));}'});
+const lampPts=new THREE.Points(lampGeo,lampMat);lampPts.frustumCulled=false;scene.add(lampPts);
+const _lc=new THREE.Color();
+function lampAdd(x,y,z,col,size,a){
+ if(LA.n>=LMAX)return;const k=LA.n++;_lc.setHex(col);
+ LA.pos[k*3]=x;LA.pos[k*3+1]=y;LA.pos[k*3+2]=z;LA.col[k*4]=_lc.r;LA.col[k*4+1]=_lc.g;LA.col[k*4+2]=_lc.b;LA.col[k*4+3]=a;LA.siz[k]=size;
+}
+/* ---------- shockwave rings (billboards, pooled) ---------- */
+const RINGS=[],ringFxGeo=new THREE.RingGeometry(.82,1,6);
+function ringFx(x,y,z,size,col,life,flat){
+ let r=null;for(const q of RINGS)if(q.l<=0){r=q;break}
+ if(!r){if(RINGS.length>=12)return;r={m:new THREE.Mesh(ringFxGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,side:THREE.DoubleSide})),l:0};r.m.visible=false;scene.add(r.m);RINGS.push(r)}
+ r.m.position.set(x,y,z);r.m.material.color.set(col);r.l=r.ml=life||.45;r.s=size;r.flat=!!flat;r.m.visible=true;
+ if(r.flat){r.m.rotation.set(-Math.PI/2,0,0)}
+}
+function updRings(dt){
+ for(const r of RINGS){
+  if(r.l<=0)continue;r.l-=dt;if(r.l<=0){r.m.visible=false;continue}
+  const f=1-r.l/r.ml;r.m.scale.setScalar(r.s*(.15+f*.85));r.m.material.opacity=(1-f)*.9;if(!r.flat)r.m.quaternion.copy(camera.quaternion);
+ }
+}
+/* land sections rise from below when bought */
+const RISE=[];
+function updRise(dt){
+ for(let i=RISE.length-1;i>=0;i--){const r=RISE[i];r.t+=dt/.7;const k=Math.min(1,r.t),e=1-Math.pow(1-k,3);r.m.position.y=-7*(1-e);if(k>=1){r.m.position.y=0;RISE.splice(i,1)}}
+}
+/* camera shake, fades with distance from the core */
+function addShake(x,z,amt){const c=G.cc,d=c?Math.hypot(x-c.x,z-c.z):0;G.shake=Math.max(G.shake,amt*clamp(1.2-d/70,0,1))}
 /* ---------- game state ---------- */
 const G={mode:'home',paused:false,demo:true,t:0,score:0,kills:0,credits:0,earned:0,losses:0,
  secs:new Map(),occ:new Map(),S:[],E:[],cc:null,sel:null,cam:'base',place:null,tab:0,expand:false,
  dome:0,guard:0,boss:0,storm:0,meteor:0,pf:1,radR:38,radAcc:0,dealt:{k:0,m:0,e:0},adapt:{k:0,m:0,e:0},
- ab:{dome:0,emp:0,strike:0,fix:0},armed:false,evLast:'',evNext:70,next:6,bossNext:330,wave:0,msgs:[],
+ ab:{dome:0,emp:0,strike:0,fix:0},armed:false,evLast:'',evNext:70,next:6,bossNext:330,wave:0,msgs:[],W:[],shake:0,
  ch:[],chP:{},noRep:0,noLoss:0,bestStreak:0,strong:{hp:0,n:'None'},newBP:[],stageMax:1,tick:0,groups:[],bossKills:0,steK:0};
 const cellW=(i,j)=>[(i+.5)*CELL,(j+.5)*CELL];
 const secOfCell=(i,j)=>[Math.floor((i+3)/SEC),Math.floor((j+3)/SEC)];
@@ -82,6 +116,7 @@ function repCost(s){const m=s.maxhp-s.hp;return m<=0.5?0:Math.max(5,Math.round(s
 function addSection(sx,sz,silent){
  const k=secKey(sx,sz);if(G.secs.has(k))return;
  const m=sectionMesh(sx,sz);land.add(m);G.secs.set(k,m);rebuildGrid();
+ if(!silent){m.position.y=-7;RISE.push({m,t:0})}
  if(!silent){puff(sx*SW,.5,sz*SW,30,6,CY,.5,.9,0,3);sfx('exp')}
  G.stageMax=Math.max(G.stageMax,stageOf(G.secs.size));
 }
@@ -113,17 +148,18 @@ function addStruct(t,v,i,j,lvl,free){
  const c=cellW(i,j);s.x=c[0]+(w-1)*CELL/2;s.z=c[1]+(w-1)*CELL/2;s.y=0;
  s.scan=0;s.tgs=[];s.tg=null;s.reg=0;s.down=0;s.st=stats(s);s.maxhp=s.st.hp;s.hp=s.maxhp;
  const M=getModel(t);const g=new THREE.Group();g.position.set(s.x,0,s.z);
- const bm=mkMesh(M.base);g.add(bm);s.mesh=g;
- if(M.head){const h=mkMesh(M.head);h.position.y=M.hy;h.rotation.order='YXZ';g.add(h);s.head=h;s.hy=M.hy}
+ const bm=mkMesh(M.base,true);g.add(bm);s.mesh=g;
+ if(M.head){const h=mkMesh(M.head,true);h.position.y=M.hy;h.rotation.order='YXZ';g.add(h);s.head=h;s.hy=M.hy}
  if(t==='shd'){
   const R=stats(s).rng;s.R=R;s.shMax=s.sh=160+60*(s.lvl-1);
   const dm=new THREE.Mesh(new THREE.IcosahedronGeometry(R,2),new THREE.MeshBasicMaterial({color:s.v==='s_guard'?0xff4dd2:0x3de2ff,transparent:true,opacity:.12,wireframe:true,depthWrite:false,fog:false}));
   dm.position.y=0;s.dome=dm;g.add(dm);
  }
  scene.add(g);
+ if(!free&&!G.demo){s.pop=.4;g.scale.setScalar(.01)}
  for(let a=0;a<w;a++)for(let b2=0;b2<w;b2++)G.occ.set((i+a)+','+(j+b2),s);
  G.S.push(s);if(t==='cc')G.cc=s;
- if(!free&&!G.demo)puff(s.x,.6,s.z,16,4,CY,.45,.6,0,2);
+ if(!free&&!G.demo){puff(s.x,.6,s.z,16,4,CY,.45,.6,0,2);ringFx(s.x,.25,s.z,w*2.2,CY,.5,1)}
  return s;
 }
 function removeStruct(s,boom){

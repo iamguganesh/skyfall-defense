@@ -1,6 +1,6 @@
 'use strict';
 /* ---------- home / menus / result ---------- */
-let modalKind=null;
+let modalKind=null,helpFromGame=false,pendingStart=false;
 function homeStats(){$('hRP').textContent=SV.rp;$('hBest').textContent='BEST '+fmt(SV.rec.score)}
 const li=(ic_,col,title,sub,btn)=>`<div class="li" style="--rc:${col}">${ic(ic_)}<div class="t"><b>${title}</b><span>${sub}</span></div>${btn||''}</div>`;
 const buyBtn=(key,cost,have,label)=>have?`<div class="btn" style="opacity:.55">${label||'OWNED'}</div>`:`<button class="btn ${SV.rp>=cost?'p':''}" data-buy="${key}" ${SV.rp>=cost?'':'disabled'}>${cost} RP</button>`;
@@ -25,6 +25,29 @@ const MB={
   for(const c of CH){const d=SV.chal[c.id];h+=li('flag',d?'#5dff9a':RCOL[0],c.n+(d?' ✓':''),c.d,`<div style="font-family:var(--d);font-size:12px;color:var(--vi)">+${c.rp} RP</div>`)}
   return h;
  },
+ how(){
+  const S=t=>`<div class="sec">${t}</div>`,C=RCOL[0];
+  return`<div class="rs" style="grid-template-columns:1fr"><span>You are the commander. Your turrets shoot by themselves. You decide what to build, where to put it and what to upgrade. Protect the <b style="display:inline;color:var(--gn)">Command Core</b> (the big building in the middle) from air attacks in the night sky. If it is destroyed, the run ends. Then you spend Research Points and start a stronger run.</span></div>`
+  +S('BUILDING (BASE MODE)')
+  +li('gat',RCOL[1],'Tap a card, then tap the land','Cards are at the bottom: ATTACK, DEFENSE, SUPPORT. A green preview shows where it goes. Drag or tap to move it. Tap it again, or press BUILD, to place it. Red means blocked.')
+  +li('col',RCOL[3],'Credits are your money','Shown at the top. You get credits for every enemy you shoot down and from Resource Collectors.')
+  +li('pow',RCOL[3],'Power','Weapons need power. If PWR at the top is red (used is higher than output), they fire slower. Build Power Generators.')
+  +li('rep',RCOL[1],'Tap a building to manage it','See its health, repair it, upgrade it, or choose who it shoots first: NEAREST, STRONGEST or FASTEST.')
+  +li('boo',RCOL[2],'LAND tab','Tap a green tile on the map to buy more land. More land means more room for buildings.')
+  +S('WATCHING THE FIGHT')
+  +li('rad',RCOL[2],'Radar (top right)','Grey dot: something far away. Coloured: type known. Real shape: identified. Radar Stations see farther and clearer. Electronic storms scramble it.')
+  +li('las',RCOL[2],'SKY / BASE button (bottom right)','BASE is the top-down view for building. SKY puts you on the ground inside the base. Drag to turn all the way around and watch enemy lights in the dark.')
+  +li('dome',RCOL[3],'Four emergency buttons','DOME: base cannot be hurt for a few seconds. EMP: stuns nearby enemies. STRIKE: press it, then tap an enemy. REPAIR: heals everything. Each one has a cooldown.')
+  +S('ENEMIES')
+  +li('hel',C,'Scout Copter','Weak and fast. Comes in groups.')
+  +li('fig',C,'Fighter','Very fast. Often goes straight for the core.')
+  +li('bom',C,'Heavy Bomber','Slow and tough. Bombs hit several buildings at once.')
+  +li('ste',C,'Stealth Raider','Almost invisible until it fires or flies near a radar.')
+  +li('spc',C,'Saucer','Pulses a shield. Shoot it between pulses.')
+  +li('bos',C,'Colossal Carrier','Boss. Watch for its beam warning and use DOME.')
+  +S('AFTER A RUN')
+  +li('atom',RCOL[2],'Research Points','Spend them on the home screen to unlock new buildings and permanent upgrades. Blueprints you find stay in your collection.');
+ },
  rec(){
   const r=SV.rec,row=(a,b)=>`<span>${a}</span><b>${b}</b>`;
   return`<div class="rs">${row('Best survival time',tfmt(r.time))}${row('Highest score',fmt(r.score))}${row('Total enemies destroyed',fmt(r.kills))}${row('Highest land stage',STAGES[r.stage-1])}${row('Strongest enemy defeated',r.strong)}${row('Longest run without a loss',tfmt(r.streak))}${row('Runs played',SV.runs)}${row('Blueprints found',Object.keys(SV.bp).length+' / '+Object.keys(VAR).length)}</div>`;
@@ -32,12 +55,15 @@ const MB={
  set(){
   return`<div class="li"><div class="t"><b>Sound</b><span>Effects and alerts</span></div><button class="btn p" data-buy="s:snd">${SV.snd?'ON':'OFF'}</button></div>
   <div class="li"><div class="t"><b>Graphics</b><span>Lower is smoother on older phones</span></div><button class="btn p" data-buy="s:q">${['LOW','MEDIUM','HIGH'][QL]}</button></div>
+  <div class="li"><div class="t"><b>Battery saver</b><span>30 FPS uses less power and heat on weak phones</span></div><button class="btn p" data-buy="s:fps">${SV.fps?'30 FPS':'60 FPS'}</button></div>
+  <div class="li"><div class="t"><b>How to play</b><span>Quick guide to the game</span></div><button class="btn p" data-buy="s:how">OPEN</button></div>
   <div class="li"><div class="t"><b>Reset progress</b><span>Erases research, blueprints and records</span></div><button class="btn x" data-buy="s:reset">RESET</button></div>`;
  }
 };
 function openModal(k){
  modalKind=k;const body=$('mbody'),sc=body.scrollTop;
- $('mT').textContent={research:'RESEARCH',blue:'BLUEPRINTS',chal:'CHALLENGES',rec:'RECORDS',set:'SETTINGS'}[k];
+ $('mT').textContent={research:'RESEARCH',blue:'BLUEPRINTS',chal:'CHALLENGES',rec:'RECORDS',set:'SETTINGS',how:'HOW TO PLAY'}[k];
+ $('mX').textContent=pendingStart?'START':'BACK';
  body.innerHTML=MB[k]();body.scrollTop=sc;show('modal',1);
 }
 let resetArm=0;
@@ -48,14 +74,20 @@ $('mbody').addEventListener('click',e=>{
  else if(k==='c'){const c=COS.find(x=>x.id===id);if(!SV.cosOwn[id]&&SV.rp>=c.c){SV.rp-=c.c;SV.cosOwn[id]=1}if(SV.cosOwn[id]){SV.cos=id;newRun(true)}}
  else if(k==='s'){
   if(id==='snd'){SV.snd=SV.snd?0:1}
-  else if(id==='q'){QL=(QL+1)%3;SV.q=QL;applyQ()}
+  else if(id==='q'){QL=(QL+1)%3;SV.q=QL;SV.qSet=1;applyQ()}
+  else if(id==='fps'){SV.fps=SV.fps?0:1}
+  else if(id==='how'){save();openModal('how');return}
   else if(id==='reset'){if(!resetArm){resetArm=1;b.textContent='TAP AGAIN';setTimeout(()=>resetArm=0,3000);return}SV=defSave();resetArm=0;newRun(true);toast('Progress reset')}
  }
  save();homeStats();openModal(modalKind);
 });
-$('mX').addEventListener('click',()=>{sfx('ui');show('modal',0);homeStats()});
+$('mX').addEventListener('click',()=>{
+ sfx('ui');show('modal',0);homeStats();
+ if(helpFromGame){helpFromGame=false;G.paused=false}
+ if(pendingStart){pendingStart=false;startRun()}
+});
 document.querySelectorAll('.mb[data-m]').forEach(b=>b.addEventListener('click',()=>{audioInit();sfx('ui');openModal(b.dataset.m)}));
-$('bPlay').addEventListener('click',()=>startRun());
+$('bPlay').addEventListener('click',()=>{audioInit();if(!SV.help){SV.help=1;save();pendingStart=true;openModal('how')}else startRun()});
 $('rAgain').addEventListener('click',()=>startRun());
 $('rHome').addEventListener('click',()=>goHome());
 function showResult(){
@@ -70,7 +102,7 @@ function showResult(){
 }
 /* ---------- boot ---------- */
 const pch=document.createElement('div');pch.id='pCh';pch.style.cssText='width:100%;max-width:360px';$('pause').insertBefore(pch,$('pause').querySelector('.menu'));
-function setK(){pMat.uniforms.uK.value=renderer.domElement.height/2/Math.tan(camera.fov*Math.PI/360)}
+function setK(){const k=renderer.domElement.height/2/Math.tan(camera.fov*Math.PI/360);pMat.uniforms.uK.value=k;lampMat.uniforms.uK.value=k}
 addEventListener('resize',setK);
 const _ap=applyQ;applyQ=function(){_ap();setK()};
 abBtns();applyQ();goHome();requestAnimationFrame(loop);

@@ -40,28 +40,23 @@ const getEMod=k=>EMOD[k]||(EMOD[k]=buildEnemy(k));
 {
  const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
   vertexShader:'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'varying float h;void main(){vec3 lo=vec3(.06,.11,.2),mid=vec3(.02,.035,.09),hi=vec3(.006,.01,.03);float a=clamp(h,0.,1.);vec3 c=mix(lo,mid,smoothstep(0.,.22,a));c=mix(c,hi,smoothstep(.18,.85,a));if(h<0.)c=mix(lo,vec3(.012,.018,.04),clamp(-h*2.5,0.,1.));gl_FragColor=vec4(c,1.);}'});
+  fragmentShader:'varying float h;void main(){vec3 lo=vec3(.007,.009,.016),mid=vec3(.003,.004,.008),hi=vec3(.001,.0015,.003);float a=clamp(h,0.,1.);vec3 c=mix(lo,mid,smoothstep(0.,.22,a));c=mix(c,hi,smoothstep(.18,.85,a));if(h<0.)c=mix(lo,vec3(.002,.003,.006),clamp(-h*2.5,0.,1.));gl_FragColor=vec4(c,1.);}'});
  const sky=new THREE.Mesh(new THREE.SphereGeometry(480,16,10),skyMat);sky.renderOrder=-10;scene.add(sky);
- const N=420,sp=new Float32Array(N*3);
- for(let i=0;i<N;i++){const u=Math.random(),v=Math.random()*TAU,y=.05+u*.95,r=Math.sqrt(1-y*y);sp[i*3]=Math.cos(v)*r*420;sp[i*3+1]=y*420;sp[i*3+2]=Math.sin(v)*r*420}
- const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(sp,3));
- scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xb4cfff,size:1.7,sizeAttenuation:false,fog:false,transparent:true,opacity:.75,depthWrite:false})));
- const mo=new THREE.Mesh(new THREE.CircleGeometry(15,6),new THREE.MeshBasicMaterial({color:0xcfe0ff,fog:false}));mo.position.set(-170,190,-330);mo.lookAt(0,0,0);scene.add(mo);
- const mh=new THREE.Mesh(new THREE.CircleGeometry(30,6),new THREE.MeshBasicMaterial({color:0x4a6aa8,transparent:true,opacity:.18,fog:false,depthWrite:false}));mh.position.copy(mo.position).multiplyScalar(1.01);mh.lookAt(0,0,0);scene.add(mh);
+ /* no stars, no moon: the battle glare hides them */
 }
 /* ---------- land ---------- */
 const CELL=1.4,SEC=6,SW=SEC*CELL;
 const secKey=(x,z)=>x+','+z;
 const land=new THREE.Group();scene.add(land);
-const gridLines=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x4fc8ff,transparent:true,opacity:.28,depthWrite:false}));gridLines.position.y=.03;scene.add(gridLines);
+const gridLines=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xaab4c4,transparent:true,opacity:.2,depthWrite:false}));gridLines.position.y=.03;scene.add(gridLines);
 const expandGroup=new THREE.Group();scene.add(expandGroup);expandGroup.visible=false;
 const expMat=new THREE.MeshBasicMaterial({color:0x5dff9a,transparent:true,opacity:.22,depthWrite:false});
 function sectionMesh(sx,sz){
- const hw=SW/2,gc=(COS.find(c=>c.id===SV.cos)||COS[0]).col;
+ const hw=SW/2,gc=new THREE.Color((COS.find(c=>c.id===SV.cos)||COS[0]).col).multiplyScalar(.42).getHex();
  const rock=new THREE.ConeGeometry(SW*.68,5.5,4,2);
  const pa=rock.attributes.position;for(let i=0;i<pa.count;i++){const sc=1+(Math.sin(i*12.9898+sx*7+sz*3)*.5)*.18;pa.setX(i,pa.getX(i)*sc);pa.setZ(i,pa.getZ(i)*sc);pa.setY(i,pa.getY(i)+Math.sin(i*4.1)*.18)}
- const p=[box(SW-.06,.6,SW-.06,0x1d2640,0,-.3,0),box(SW-.5,.04,SW-.5,0x27335a,0,.0,0),part(rock,0x151b2c,0,-3.35,0,{r:[Math.PI,Math.PI/4,0]}),
+ const p=[box(SW-.06,.6,SW-.06,0x2a2e35,0,-.3,0),box(SW-.5,.04,SW-.5,0x383d46,0,.0,0),part(rock,0x1a1d23,0,-3.35,0,{r:[Math.PI,Math.PI/4,0]}),
   box(SW-.06,.05,.09,gc,0,.01,hw-.05,{glow:1}),box(SW-.06,.05,.09,gc,0,.01,-hw+.05,{glow:1}),box(.09,.05,SW-.06,gc,hw-.05,.01,0,{glow:1}),box(.09,.05,SW-.06,gc,-hw+.05,.01,0,{glow:1})];
- for(const a of[-1,1])for(const b of[-1,1])p.push(box(.34,.4,.34,PL,a*(hw-.2),.2,b*(hw-.2)),box(.14,.1,.14,gc,a*(hw-.2),.45,b*(hw-.2),{glow:1}));
- const g=mkMesh(merge(p));g.position.set(sx*SW,0,sz*SW);return g;
+ for(const a of[-1,1])for(const b of[-1,1])p.push(box(.34,.4,.34,0x7b838e,a*(hw-.2),.2,b*(hw-.2)),box(.14,.1,.14,gc,a*(hw-.2),.45,b*(hw-.2),{glow:1}));
+ const g=mkMesh(merge(p),2);g.position.set(sx*SW,0,sz*SW);return g;
 }

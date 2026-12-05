@@ -45,3 +45,11 @@ Run a local server if you like: `python3 -m http.server` then open http://localh
    Favicon rules: square, a multiple of 48px (we ship 48/192/512), same file type reachable by Googlebot.
 
 Icon files in `icons/`: 16, 32, 48 favicons, apple-touch-icon (180), android-chrome 192/512, maskable 192/512 for installable app, og-image 1200x630 for link previews.
+
+## Version 1.1 notes
+
+- SKY MODE camera now stands on the ground between your defenses (nearest free cell to the core) and turns a full 360 degrees with drag and a little inertia. Pitch goes from just below the horizon to straight up. It auto-faces the nearest threat when you switch.
+- Night is darker. Enemies are found by their lights: headlights, nav lights, engine glow (all drawn in one batch, see LAMPS and CONE in js/01-data-save.js, lampPass in js/06). Headlight beams and ground light pools are added per enemy (js/05).
+- Animations: build pop, turret recoil, shot-down aircraft tumble then explode, shockwave rings, land rising from below, dome growth, camera shake, damage flash, HUD bumps and menu slide-ins.
+- Performance: device-based first-launch quality, automatic quality drop, 30 FPS battery saver (also automatic on very slow devices), lower enemy caps on low quality.
+- HOW TO PLAY screen (home menu, the ? button in game, and shown once on first deploy).

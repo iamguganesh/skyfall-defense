@@ -38,6 +38,7 @@
 </head>
 <body>
 <canvas id="gl"></canvas>
+<div id="flash"></div>
 <div id="hud" class="scr">
  <div>
   <div class="top">
@@ -45,6 +46,7 @@
    <div class="stat pn chamf"><small>Score</small><b id="hS">0</b></div>
    <div class="stat pn chamf" id="ccw"><small>Command core</small><b id="hCC" style="font-size:13px">100%</b><div class="bar"><i id="hCCb"></i></div></div>
    <button class="ibtn pn chamf" id="bPause" aria-label="Pause">II</button>
+   <button class="ibtn pn chamf" id="bHelp" aria-label="How to play">?</button>
   </div>
   <div class="top" style="margin-top:5px">
    <div class="stat pn chamf" style="flex:1"><small>Credits</small><b id="hC" style="color:var(--am)">0</b></div>
@@ -79,8 +81,9 @@
    <button class="mb" data-m="blue"><svg data-ic="chip"></svg>BLUEPRINTS</button>
    <button class="mb" data-m="chal"><svg data-ic="flag"></svg>CHALLENGES</button>
    <button class="mb" data-m="rec"><svg data-ic="trophy"></svg>RECORDS</button>
+   <button class="mb" data-m="how"><svg data-ic="las"></svg>HOW TO PLAY</button>
+   <button class="mb" data-m="set"><svg data-ic="gear"></svg>SETTINGS</button>
   </div>
-  <button class="mb" data-m="set" style="width:100%"><svg data-ic="gear"></svg>SETTINGS</button>
   <div class="foot"><img src="icons/icon-32.png" width="22" height="22" alt="K.G.Z" style="vertical-align:middle;margin-right:6px">K.G.Z · v1.0 · progress saves on this device</div>
  </div>
 </div>

@@ -101,9 +101,25 @@ const STAGES=['Outpost','Defense Camp','Military Base','Fortress','Ultimate Netw
 const stageOf=n=>n>=12?5:n>=8?4:n>=5?3:n>=3?2:1;
 /* ---------- save ---------- */
 const KEY='skyfall_defense_v1';
-const defSave=()=>({rp:0,unl:{gat:1,pow:1,col:1,rep:1,bar:1},tech:{},bp:{},cos:'cyan',cosOwn:{cyan:1},chal:{},snd:1,q:2,
+const defSave=()=>({rp:0,unl:{gat:1,pow:1,col:1,rep:1,bar:1},tech:{},bp:{},cos:'cyan',cosOwn:{cyan:1},chal:{},snd:1,q:2,qSet:0,fps:0,help:0,
 rec:{time:0,score:0,kills:0,stage:1,strong:'None',strongHp:0,streak:0},runs:0});
 let SV=defSave();
 try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&typeof j==='object'){SV=Object.assign(defSave(),j);SV.rec=Object.assign(defSave().rec,j.rec)}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(SV))}catch(e){}};
 const tech=id=>SV.tech[id]||0;
+/* first launch: pick graphics by device so low-end phones start smooth */
+if(!SV.qSet){
+ const nv=typeof navigator!=='undefined'?navigator:{},mem=nv.deviceMemory||4,cores=nv.hardwareConcurrency||4;
+ let q=mem<=2?0:(mem<=4||cores<=4)?1:2;
+ if(/Mobi|Android|iPhone/i.test(nv.userAgent||'')&&q>1)q=1;
+ SV.q=q;SV.qSet=1;if(q===0)SV.fps=1;save();
+}
+/* lights per enemy: [x,y,z, color, size, blink 0 steady/1 slow/2 strobe], local space, +z is forward */
+const LAMPS={
+ hel:[[.25,-.05,.85,0xfff2c8,1.5,0],[-.25,-.05,.85,0xfff2c8,1.5,0],[0,.55,-1.8,0xff3b3b,.9,1],[0,-.5,0,0xffffff,1,2]],
+ fig:[[.3,0,1.3,0xfff2c8,1.5,0],[-.3,0,1.3,0xfff2c8,1.5,0],[1.6,0,-.7,0xff2a2a,.9,1],[-1.6,0,-.7,0x39ff7a,.9,1],[0,0,-1.4,0xff9a3a,1.9,0]],
+ bom:[[.6,-.1,2.1,0xfff0c0,2,0],[-.6,-.1,2.1,0xfff0c0,2,0],[3,0,.1,0xff2a2a,1.2,1],[-3,0,.1,0x39ff7a,1.2,1],[1.25,-.15,-.4,0xffa040,1.6,0],[-1.25,-.15,-.4,0xffa040,1.6,0],[2.4,-.15,-.4,0xffa040,1.6,0],[-2.4,-.15,-.4,0xffa040,1.6,0],[0,.9,-1.7,0xffffff,1,2]],
+ ste:[[0,-.1,1.6,0x7a5cff,1.2,0],[2.2,-.1,-.9,0x7a5cff,1,1],[-2.2,-.1,-.9,0x7a5cff,1,1]],
+ spc:[[0,.6,0,0x9fffd8,2.6,0],[0,-.6,0,0x40ffb0,3,1]],
+ bos:[[3.2,0,7.5,0xfff0c0,4,0],[-3.2,0,7.5,0xfff0c0,4,0],[1.6,0,-6.9,0xffa040,4.5,0],[.55,0,-6.9,0xffa040,4.5,0],[-.55,0,-6.9,0xffa040,4.5,0],[-1.6,0,-6.9,0xffa040,4.5,0],[8,0,-3,0xff2a2a,2.5,1],[-8,0,-3,0x39ff7a,2.5,1],[0,2.4,-1.5,0xff4d6a,2.5,2]]
+};
