@@ -10,8 +10,8 @@ const MB={
   for(const r of RES)h+=li(r.id,RCOL[0],r.n,ST[r.id].d,buyBtn('u:'+r.id,r.c,SV.unl[r.id],'UNLOCKED'));
   h+='<div class="sec">TECHNOLOGY</div>';
   for(const t of TECH){const l=tech(t.id),mx=l>=t.c.length;h+=li('atom',RCOL[2],t.n+' Lv '+l+'/'+t.c.length,t.d,mx?'<div class="btn" style="opacity:.55">MAX</div>':buyBtn('t:'+t.id,t.c[l],false))}
-  h+='<div class="sec">GRID COLORS</div>';
-  for(const c of COS){const own=SV.cosOwn[c.id],on=SV.cos===c.id;h+=li('gear','#'+c.col.toString(16).padStart(6,'0'),c.n,'Base edge glow',own?`<button class="btn ${on?'':'p'}" data-buy="c:${c.id}" ${on?'disabled':''}>${on?'EQUIPPED':'EQUIP'}</button>`:buyBtn('c:'+c.id,c.c,false))}
+  h+='<div class="sec">LAND STYLES</div>';
+  for(const c of COS){const own=SV.cosOwn[c.id],on=SV.cos===c.id;h+=li('gear','#'+c.col.toString(16).padStart(6,'0'),c.n,'How your land looks',own?`<button class="btn ${on?'':'p'}" data-buy="c:${c.id}" ${on?'disabled':''}>${on?'EQUIPPED':'EQUIP'}</button>`:buyBtn('c:'+c.id,c.c,false))}
   return h;
  },
  blue(){
@@ -29,10 +29,11 @@ const MB={
   const S=t=>`<div class="sec">${t}</div>`,C=RCOL[0];
   return`<div class="rs" style="grid-template-columns:1fr"><span>You are the commander. Your turrets shoot by themselves. You decide what to build, where to put it and what to upgrade. Protect the <b style="display:inline;color:var(--gn)">Command Core</b> (the big building in the middle) from air attacks in the night sky. If it is destroyed, the run ends. Then you spend Research Points and start a stronger run.</span></div>`
   +S('BUILDING (BASE MODE)')
-  +li('gat',RCOL[1],'Tap a card, then tap the land','Cards are at the bottom: ATTACK, DEFENSE, SUPPORT. A green preview shows where it goes. Drag or tap to move it. Tap it again, or press BUILD, to place it. Red means blocked.')
+  +li('gat',RCOL[1],'Tap a card, then tap the land','Cards are at the bottom: ATTACK, DEFENSE, SUPPORT. The grid appears only while you place something, and a green preview shows where it goes. Drag or tap to move it. Tap it again, or press BUILD, to place it. Red means blocked.')
   +li('col',RCOL[3],'Credits are your money','Shown at the top. You get credits for every enemy you shoot down and from Resource Collectors.')
   +li('pow',RCOL[3],'Power','Weapons need power. If PWR at the top is red (used is higher than output), they fire slower. Build Power Generators.')
   +li('rep',RCOL[1],'Tap a building to manage it','See its health, repair it, upgrade it, or choose who it shoots first: NEAREST, STRONGEST or FASTEST.')
+  +li('rpt',RCOL[2],'Auto-Repair Tower (research it first)','Locked until you research it on the home screen. Once built, it fixes damaged buildings in its range by itself: about 3 seconds each, and it spends credits. No tapping.')
   +li('boo',RCOL[2],'LAND tab','Tap a green tile on the map to buy more land. More land means more room for buildings.')
   +S('WATCHING THE FIGHT')
   +li('rad',RCOL[2],'Radar (top right)','Grey dot: something far away. Coloured: type known. Real shape: identified. Radar Stations see farther and clearer. Electronic storms scramble it.')
@@ -44,6 +45,9 @@ const MB={
   +li('bom',C,'Heavy Bomber','Slow and tough. Bombs hit several buildings at once.')
   +li('ste',C,'Stealth Raider','Almost invisible until it fires or flies near a radar.')
   +li('spc',C,'Saucer','Pulses a shield. Shoot it between pulses.')
+  +li('drn',C,'Kamikaze Drone','Tiny and very fast. Arrives in packs and dives into buildings. Point Defense and Flak stop them.')
+  +li('dsr',C,'Disruptor','Its EMP pulse switches nearby turrets off for 3 seconds. Kill it fast.')
+  +li('zep',C,'Siege Airship','Huge and slow. Shells your base from far away. Use long range weapons like Missiles and the Railgun.')
   +li('bos',C,'Colossal Carrier','Boss. Watch for its beam warning and use DOME.')
   +S('AFTER A RUN')
   +li('atom',RCOL[2],'Research Points','Spend them on the home screen to unlock new buildings and permanent upgrades. Blueprints you find stay in your collection.');
@@ -54,6 +58,7 @@ const MB={
  },
  set(){
   return`<div class="li"><div class="t"><b>Sound</b><span>Effects and alerts</span></div><button class="btn p" data-buy="s:snd">${SV.snd?'ON':'OFF'}</button></div>
+  <div class="li"><div class="t"><b>Music</b><span>Sci-fi background music</span></div><button class="btn p" data-buy="s:mus">${SV.mus===0?'OFF':'ON'}</button></div>
   <div class="li"><div class="t"><b>Graphics</b><span>Lower is smoother on older phones</span></div><button class="btn p" data-buy="s:q">${['LOW','MEDIUM','HIGH'][QL]}</button></div>
   <div class="li"><div class="t"><b>Battery saver</b><span>30 FPS uses less power and heat on weak phones</span></div><button class="btn p" data-buy="s:fps">${SV.fps?'30 FPS':'60 FPS'}</button></div>
   <div class="li"><div class="t"><b>How to play</b><span>Quick guide to the game</span></div><button class="btn p" data-buy="s:how">OPEN</button></div>
@@ -74,6 +79,7 @@ $('mbody').addEventListener('click',e=>{
  else if(k==='c'){const c=COS.find(x=>x.id===id);if(!SV.cosOwn[id]&&SV.rp>=c.c){SV.rp-=c.c;SV.cosOwn[id]=1}if(SV.cosOwn[id]){SV.cos=id;newRun(true)}}
  else if(k==='s'){
   if(id==='snd'){SV.snd=SV.snd?0:1}
+  else if(id==='mus'){SV.mus=SV.mus===0?1:0}
   else if(id==='q'){QL=(QL+1)%3;SV.q=QL;SV.qSet=1;applyQ()}
   else if(id==='fps'){SV.fps=SV.fps?0:1}
   else if(id==='how'){save();openModal('how');return}

@@ -59,7 +59,7 @@ const matCloakL=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:tru
 const matCloakG=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.16,depthWrite:false});
 /* polished silver for defenses (Phong highlights + night-sky reflections), dull gunmetal for land */
 const matMetal=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,specular:0xe6ecf5,shininess:85,reflectivity:.5,combine:THREE.MixOperation});
-const matLand=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,specular:0x4a5568,shininess:30});
+const matLand=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,specular:0x15170f,shininess:4});
 let envRT=null;
 function buildEnv(){
  if(envRT){envRT.dispose();envRT=null}
@@ -123,6 +123,27 @@ function buildStruct(k){
  case 'rep':
   R.base=merge([box(1.0,.26,.36,WH,0,.13,0),box(.36,.26,1.0,WH,0,.13,0),box(.7,.05,.14,GN,0,.27,0,{glow:1}),box(.14,.05,.7,GN,0,.27,0,{glow:1}),cyl(.12,.16,.5,6,SL,0,.5,0)]);
   R.head=merge([tor(.38,.04,GN,0,0,0,{glow:1}),oct(.14,GN,0,0,0,{glow:1})]);R.hy=.95;R.spin=1.5;break;
+ case 'rpt':
+  R.base=merge([cyl(.6,.72,.24,6,SM,0,.12,0),cyl(.14,.3,1.0,6,SL,0,.74,0),cyl(.62,.62,.04,6,GN,0,.25,0,{glow:1}),box(.7,.05,.05,GN,0,.5,0,{glow:1}),box(.05,.05,.7,GN,0,.5,0,{glow:1}),
+   box(.08,.4,.08,SD,.4,.45,.4),box(.08,.4,.08,SD,-.4,.45,.4),box(.08,.4,.08,SD,.4,.45,-.4),box(.08,.4,.08,SD,-.4,.45,-.4)]);
+  R.head=merge([box(.62,.16,.2,GN,0,0,0,{glow:1}),box(.2,.16,.62,GN,0,0,0,{glow:1}),tor(.5,.03,WH,0,0,0,{r:FLAT,glow:1}),cyl(.06,.06,.4,4,SL,0,-.25,0),cone(.1,.25,4,SL,.0,.3,0)]);
+  R.hy=1.42;R.spin=1.6;break;
+ case 'pdl':
+  R.base=merge([cyl(.55,.66,.26,8,SM,0,.13,0),cyl(.32,.44,.3,8,SL,0,.4,0),cyl(.57,.57,.04,8,RD,0,.27,0,{glow:1})]);
+  const pb=[sph(.3,SL,0,0,0,{s:[1,.8,1]}),box(.5,.08,.5,SD,0,.22,0)];
+  for(const a of[-.14,.14])for(const b3 of[-.1,.1])pb.push(cyl(.04,.05,.7,5,SD,a,b3,.4,{r:FLAT}),box(.07,.07,.07,AM,a,b3,.78,{glow:1}));
+  R.head=merge(pb);R.hy=.68;R.muz=[0,0,.82];break;
+ case 'tes':{
+  const tc=[cyl(.62,.72,.22,6,SM,0,.11,0),cyl(.6,.6,.04,6,VI,0,.24,0,{glow:1}),cyl(.3,.42,.5,8,SL,0,.5,0)];
+  for(let i=0;i<5;i++)tc.push(tor(.36-i*.04,.04,i%2?CY:VI,0,.52+i*.17,0,{r:FLAT,glow:1}));
+  tc.push(cyl(.1,.2,.5,6,SD,0,1.4,0));
+  for(let i=0;i<3;i++){const a=i*TAU/3;tc.push(box(.07,.5,.07,SD,Math.sin(a)*.42,.5,Math.cos(a)*.42),box(.1,.1,.1,CY,Math.sin(a)*.42,.78,Math.cos(a)*.42,{glow:1}))}
+  R.base=merge(tc);
+  R.head=merge([sph(.26,WH,0,0,0,{glow:1}),tor(.38,.03,CY,0,0,0,{glow:1}),cone(.05,.4,4,CY,0,.38,0,{glow:1})]);R.hy=1.82;R.muz=[0,.1,0];R.spin=2.5;break;}
+ case 'rail':
+  R.base=merge([cyl(1.0,1.2,.28,8,SM,0,.14,0),cyl(.7,.88,.2,8,SL,0,.38,0),cyl(1.02,1.02,.04,8,CY,0,.3,0,{glow:1}),box(.3,.5,.3,SD,.8,.45,.8),box(.3,.5,.3,SD,-.8,.45,.8),box(.3,.5,.3,SD,.8,.45,-.8),box(.3,.5,.3,SD,-.8,.45,-.8)]);
+  R.head=merge([box(1.0,.5,1.1,SL,0,.05,-.1),box(.14,.2,2.8,SD,.2,.12,1.6),box(.14,.2,2.8,SD,-.2,.12,1.6),box(.2,.08,2.8,CY,0,.2,1.6,{glow:1}),box(.7,.1,.3,CY,0,.34,-.3,{glow:1}),box(.5,.36,.4,SM,0,0,-.85)]);
+  R.hy=.8;R.muz=[0,.12,3.0];break;
  case 'bar':
   R.base=merge([box(1.1,.22,.5,SM,0,.11,0),cone(.28,.95,4,SL,-.36,.6,0),cone(.28,1.15,4,SL,0,.7,0),cone(.28,.95,4,SL,.36,.6,0),box(1.12,.05,.52,AM,0,.24,0,{glow:1})]);break;
  case 'pow':

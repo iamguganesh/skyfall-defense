@@ -112,12 +112,13 @@ function stats(s){
 }
 function structCost(t,v){return Math.round(ST[t].cost*(v?VAR[v].cm:1)/5)*5}
 function upCost(s){return Math.round(structCost(s.t,s.v)*(.7+.4*s.lvl)/5)*5}
+const repTime=s=>Math.max(1.2,3-.4*(s.lvl-1));
 function repCost(s){const m=s.maxhp-s.hp;return m<=0.5?0:Math.max(5,Math.round(structCost(s.t,s.v)*.5*(m/s.maxhp)/5)*5)}
 function addSection(sx,sz,silent){
  const k=secKey(sx,sz);if(G.secs.has(k))return;
  const m=sectionMesh(sx,sz);land.add(m);G.secs.set(k,m);rebuildGrid();
  if(!silent){m.position.y=-7;RISE.push({m,t:0})}
- if(!silent){puff(sx*SW,.5,sz*SW,30,6,CY,.5,.9,0,3);sfx('exp')}
+ if(!silent){puff(sx*SW,.5,sz*SW,30,6,0xb89c6a,.5,.9,0,3);sfx('exp')}
  G.stageMax=Math.max(G.stageMax,stageOf(G.secs.size));
 }
 function rebuildGrid(){
@@ -167,5 +168,5 @@ function removeStruct(s,boom){
  for(let a=0;a<s.w;a++)for(let b=0;b<s.w;b++)G.occ.delete((s.i+a)+','+(s.j+b));
  const k=G.S.indexOf(s);if(k>=0)G.S.splice(k,1);
  if(G.sel===s)G.sel=null;
- if(boom){puff(s.x,1,s.z,28,7,AM,.8,.8,4,2);puff(s.x,1,s.z,18,4,0x555566,1.2,1.4,-1,3);sfx('exp')}
+ if(boom){puff(s.x,1,s.z,28,7,AM,.8,.8,4,2);puff(s.x,1,s.z,18,4,0x555566,1.2,1.4,-1,3);sfx('crash')}
 }

@@ -104,6 +104,7 @@ function renderSel(){
  const b=ST[s.t],st=s.st||stats(s),att=b.dmg>0;
  const g=att?[['DAMAGE',Math.round(st.dmg)],['RANGE',st.rng.toFixed(0)],['RATE',(st.rate*(1+s.bF)*G.pf).toFixed(1)+'/s']]:
   s.t==='shd'?[['SHIELD',Math.round(s.sh)+'/'+s.shMax],['RADIUS',s.R.toFixed(1)],['LEVEL',s.lvl]]:
+  s.t==='rpt'?[['REPAIR TIME',repTime(s).toFixed(1)+'s'],['RANGE',st.rng.toFixed(0)],['STATUS',s.emp>0?'EMP':s.rj?'WORKING':'READY']]:
   s.t==='rep'?[['HEAL',(4+2*s.lvl)+'/s'],['RANGE',st.rng.toFixed(0)],['LEVEL',s.lvl]]:
   s.t==='pow'?[['OUTPUT','+'+Math.round(8*(1+.25*(s.lvl-1))*(s.v&&VAR[s.v].powm||1))],['POWER',Math.round(G.use)+'/'+Math.round(G.gen)],['LEVEL',s.lvl]]:
   s.t==='col'?[['INCOME',(1.2*(1+.3*(s.lvl-1))*(s.v&&VAR[s.v].colm||1)).toFixed(1)+'/s'],['LEVEL',s.lvl],['HEALTH',Math.round(s.maxhp)]]:

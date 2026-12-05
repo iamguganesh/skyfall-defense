@@ -26,8 +26,9 @@ function aimV(mx,my,mz,e,sp){
 }
 function updTurret(s,dt){
  const b=ST[s.t];if(!b.dmg)return;
+ if(s.emp>0){s.emp-=dt;s.tg=null;s.tgs=[];return}
  s.scan-=dt;
- if(s.scan<=0){s.scan=QL===0?.2:.12;s.tgs=s.t==='flak'?findMany(s,s.v==='f_aegis'?5:3):(s.tg=findOne(s))?[s.tg]:[];s.tg=s.tgs[0]||null}
+ if(s.scan<=0){s.scan=QL===0?.2:.12;s.tgs=s.t==='flak'||s.t==='pdl'?findMany(s,s.t==='pdl'?2:s.v==='f_aegis'?5:3):(s.tg=findOne(s))?[s.tg]:[];s.tg=s.tgs[0]||null}
  else if(s.tg&&!s.tg.alive){s.tg=null;s.tgs=[]}
  if(s.tg&&s.head){
   const dx=s.tg.x-s.x,dz=s.tg.z-s.z,hd=Math.hypot(dx,dz),h=s.head;
@@ -70,11 +71,44 @@ function fire(s){
     const px=mx+dx/L*t-o.x,py=my+dy/L*t-o.y,pz=mz+dz/L*t-o.z;if(px*px+py*py+pz*pz<(o.def.r*.7+.5)**2){hitEnemy(o,st.dmg,'e',s)}}
   }else{beam(mx,my,mz,e.x,e.y,e.z,col,.12,.1);hitEnemy(e,st.dmg,'e',s)}
   puff(e.x,e.y,e.z,3,3,col,.6,.2);sfx('laser');break;}
+ case'pdl':
+  for(const t of s.tgs){beam(mx,my,mz,t.x,t.y,t.z,0xffd27a,.05,.05);hitEnemy(t,st.dmg*(t.k==='drn'?3:1),'k',s);puff(t.x,t.y,t.z,1,2,0xffd27a,.4,.15)}
+  sfx('gat');break;
+ case'tes':{
+  let cur=e,d=st.dmg;const hit=new Set([e]);beam(mx,my,mz,cur.x,cur.y,cur.z,0xb8e8ff,.18,.16);
+  hitEnemy(e,d,'e',s);e.stun=Math.max(e.stun,.4);
+  for(let i=0;i<4;i++){let nb=null,nd=64;for(const o of G.E){if(hit.has(o))continue;const q=(o.x-cur.x)**2+(o.y-cur.y)**2+(o.z-cur.z)**2;if(q<nd){nd=q;nb=o}}if(!nb)break;hit.add(nb);beam(cur.x,cur.y,cur.z,nb.x,nb.y,nb.z,0xb8e8ff,.14,.18);d*=.8;hitEnemy(nb,d,'e',s);nb.stun=Math.max(nb.stun,.3);cur=nb}
+  puff(mx,my,mz,4,3,0xb8e8ff,.7,.2);sfx('zap');break;}
+ case'rail':{
+  const dx=e.x-mx,dy=e.y-my,dz=e.z-mz,L=Math.hypot(dx,dy,dz)||1,ux=dx/L,uy=dy/L,uz=dz/L;
+  beam(mx,my,mz,mx+ux*rg,my+uy*rg,mz+uz*rg,0xdff6ff,.34,.22);
+  for(const o of G.E.slice()){const t=(o.x-mx)*ux+(o.y-my)*uy+(o.z-mz)*uz;if(t<0||t>rg)continue;
+   const px=mx+ux*t-o.x,py=my+uy*t-o.y,pz=mz+uz*t-o.z;if(px*px+py*py+pz*pz<(o.def.r*.8+.6)**2){hitEnemy(o,st.dmg,'k',s);puff(o.x,o.y,o.z,5,4,0xdff6ff,.6,.25)}}
+  addShake(s.x,s.z,.08);puff(mx,my,mz,8,5,0xdff6ff,.8,.2);sfx('can');break;}
  case'flak':
   for(const t of s.tgs){const v=aimV(mx,my,mz,t,58);shoot({kind:'bul',x:mx,y:my,z:mz,vx:v[0],vy:v[1],vz:v[2],life:rg/58+.3,dmg:st.dmg,dt:'k',src:s,col:0xb8ff8a})}
   puff(mx,my,mz,3,2,0xb8ff8a,.6,.15);sfx('gat');break;
  }
- s.rec=1;if(s.t!=='gat'&&s.t!=='flak')flashLight(mx,my+.3,mz,s.t==='las'?0xc9a8ff:0xffd9a0,.9);
+ s.rec=1;if(s.t!=='gat'&&s.t!=='flak'&&s.t!=='pdl')flashLight(mx,my+.3,mz,s.t==='las'?0xc9a8ff:s.t==='tes'||s.t==='rail'?0xbfe8ff:0xffd9a0,s.t==='rail'?1.4:.9);
+}
+/* ---------- auto-repair tower: picks the most damaged building in range, works on it, then pays credits ---------- */
+function updRepairTower(s,dt){
+ if(s.emp>0){s.emp-=dt;s.rj=null;s.rp=0;return}
+ const R=s.st.rng;let j=s.rj;
+ if(j&&(!j.alive||j.hp>=j.maxhp-.5||Math.hypot(j.x-s.x,j.z-s.z)>R)){j=s.rj=null;s.rp=0}
+ if(!j){
+  s.rs=(s.rs||0)-dt;if(s.rs>0)return;s.rs=.3;
+  let bv=.999;for(const o of G.S){if(o===s||o.hp>=o.maxhp-.5||Math.hypot(o.x-s.x,o.z-s.z)>R)continue;const r=o.hp/o.maxhp;if(r<bv){bv=r;j=o}}
+  s.rj=j;s.rp=0;if(!j)return;
+ }
+ const c=repCost(j);
+ if(c>G.credits){if(!s.warn||G.t-s.warn>10){s.warn=G.t;note('Repair Tower waiting for credits','w')}return}
+ s.rp+=dt;s.bt=(s.bt||0)-dt;
+ if(s.bt<=0){s.bt=.2;beam(s.x,s.y+(s.hy||1.4)+.1,s.z,j.x,1,j.z,0x5dff9a,.07+.06*Math.min(1,s.rp/repTime(s)),.14)}
+ if(s.rp>=repTime(s)){
+  G.credits-=c;j.hp=j.maxhp;G.noRep=0;s.rp=0;s.rj=null;
+  puff(j.x,1,j.z,10,3,GN,.6,.6,0,2);ringFx(j.x,.3,j.z,j.w*2,0x5dff9a,.5,1);sfx('good');
+ }
 }
 /* ---------- slow tick: power, radar, boosters, stealth, challenges ---------- */
 function slowTick(){
@@ -117,12 +151,12 @@ function dps(){let d=0;for(const s of G.S)if(ST[s.t].dmg>0&&s.st)d+=s.st.dmg*s.s
 function spawnGroup(bmul,bear,force){
  const ratio=clamp(dps()/(12+G.t*.35),.85,1.35);
  let bud=(2.5+G.t/30)*ratio*(bmul||1);
- const av=[['hel',4,0],['fig',3,45],['bom',2,110],['ste',2,170],['spc',1.5,240]].filter(a=>G.t>=a[2]);
+ const av=[['hel',4,0],['fig',3,45],['drn',2.5,100],['bom',2,110],['ste',2,170],['dsr',1.6,210],['spc',1.5,240],['zep',1,330]].filter(a=>G.t>=a[2]);
  let list=force?force.slice():[];
  while(!force&&bud>=1&&list.length<10){
   const c=av.filter(a=>EN[a[0]].cost<=bud);if(!c.length)break;
   let r=Math.random()*c.reduce((s,a)=>s+a[1],0),k=c[0][0];for(const a of c){r-=a[1];if(r<=0){k=a[0];break}}
-  list.push(k);bud-=EN[k].cost;
+  list.push(k);bud-=EN[k].cost;if(k==='drn')for(let n=0;n<3;n++)list.push(k);
  }
  if(!list.length)list.push('hel');
  const grp={alive:list.length,size:list.length,loss:G.losses},b=bear===undefined?rnd(0,TAU):bear;
@@ -222,6 +256,8 @@ function lampPass(){
   if(s.t==='cc')lampAdd(s.x,3.3,s.z,0xff4d6a,1.8,Math.sin(tm*2.4)>0?1:.15);
   else if(s.t==='rad')lampAdd(s.x,1.35,s.z,0x3de2ff,1,Math.sin(tm*3+s.x)>0?1:.2);
   else if(s.t==='pow')lampAdd(s.x,1.25,s.z,0xffb53d,1,.8);
+  else if(s.t==='rpt')lampAdd(s.x,1.95,s.z,0x5dff9a,1,s.rj?(Math.sin(tm*14)>0?1:.3):.7);
+  else if(s.t==='tes')lampAdd(s.x,2.2,s.z,0xb8e8ff,1.3,Math.sin(tm*11+s.x)>.2?1:.35);
  }
  lampGeo.setDrawRange(0,LA.n);lampGeo.attributes.position.needsUpdate=true;lampGeo.attributes.aC.needsUpdate=true;lampGeo.attributes.aS.needsUpdate=true;
 }
@@ -237,6 +273,8 @@ function step(dt){
    if(s.pop>0){s.pop-=dt;const k=clamp(1-s.pop/.4,0,1);s.mesh.scale.setScalar(Math.max(.01,1+2.70158*Math.pow(k-1,3)+1.70158*Math.pow(k-1,2)));if(s.pop<=0){s.pop=0;s.mesh.scale.setScalar(1)}}
    if(s.rec>0&&s.head){s.rec=Math.max(0,s.rec-dt*7);const kk=-.14*s.rec*s.rec,yy=s.head.rotation.y;s.head.position.x=Math.sin(yy)*kk;s.head.position.z=Math.cos(yy)*kk}
    if(b&&b.dmg>0)updTurret(s,dt);
+   if(s.t==='rpt'&&!G.demo&&G.mode==='play')updRepairTower(s,dt);
+   if(s.emp>0&&Math.random()<dt*9)puff(s.x,1.1,s.z,1,1.6,0xff4dd2,.5,.3);
    if(s.t==='col'&&!G.demo){const V=s.v?VAR[s.v]:null,r=1.2*(1+.3*(s.lvl-1))*(V&&V.colm||1)*Math.min(1,G.pf+.2);G.credits+=r*dt;G.earned+=r*dt}
    if(s.t==='rep'||s.t==='cc'){
     const R=s.t==='cc'?5:stats(s).rng,h=s.t==='cc'?1.5:4+2*s.lvl;
@@ -256,6 +294,7 @@ function step(dt){
   if(G.dome>0){G.dome-=dt;domeMesh.visible=G.dome>0;domeMesh.material.opacity=.1+.05*Math.sin(G.t*8)}
   for(const k in G.ab)if(G.ab[k]>0)G.ab[k]-=dt;
  }
+ gridLines.visible=!!G.place&&G.mode==='play'&&CAM.mode==='base';
  updProj(dt);updWrecks(dt);updRings(dt);updRise(dt);lampPass();lightPass(dt);
  updParticles(dt);updBeams(dt);
  if(G.mode==='play'||G.mode==='home'){

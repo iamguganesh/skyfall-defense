@@ -1,22 +1,76 @@
 'use strict';
-/* ---------- sound (tiny synth) ---------- */
-let AC=null;const sndT={};
-function audioInit(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}if(AC&&AC.state==='suspended')AC.resume()}
-function tone(ty,f0,f1,d,v){const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}
-let nbuf=null;
-function noise(d,v,f){
- if(!nbuf){nbuf=AC.createBuffer(1,AC.sampleRate*.6,AC.sampleRate);const a=nbuf.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}
- const t=AC.currentTime,s=AC.createBufferSource(),g=AC.createGain(),fl=AC.createBiquadFilter();s.buffer=nbuf;fl.type='lowpass';fl.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fl);fl.connect(g);g.connect(AC.destination);s.start(t);s.stop(t+d);
+/* ---------- sound: effects + procedural sci-fi music (no audio files needed) ---------- */
+let AC=null,OUT=null,MUSB=null,nbuf=null;const sndT={};
+function audioInit(){
+ if(AC){if(AC.state==='suspended')AC.resume();return}
+ try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null;return}
+ const cp=AC.createDynamicsCompressor();cp.threshold.value=-16;cp.ratio.value=5;cp.connect(AC.destination);
+ OUT=AC.createGain();OUT.gain.value=.9;OUT.connect(cp);
+ MUSB=AC.createGain();MUSB.gain.value=0;MUSB.connect(cp);
+ if(AC.state==='suspended')AC.resume();
+ musicStart();
 }
+function tone(ty,f0,f1,d,v){const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(OUT);o.start(t);o.stop(t+d)}
+function getNbuf(){if(!nbuf){nbuf=AC.createBuffer(1,AC.sampleRate*.6,AC.sampleRate);const a=nbuf.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}return nbuf}
+/* noise burst; f0 (optional) is the starting filter pitch, so it can sweep down like a real explosion */
+function noise(d,v,f,f0){
+ const t=AC.currentTime,s=AC.createBufferSource(),g=AC.createGain(),fl=AC.createBiquadFilter();s.buffer=getNbuf();s.loop=true;fl.type='lowpass';
+ fl.frequency.setValueAtTime(f0||f,t);if(f0)fl.frequency.exponentialRampToValueAtTime(Math.max(40,f),t+d);
+ g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fl);fl.connect(g);g.connect(OUT);s.start(t);s.stop(t+d);
+}
+const later=(f,ms)=>setTimeout(()=>{if(AC&&AC.state==='running')try{f()}catch(e){}},ms);
 const SND={gat:()=>tone('square',700,300,.05,.025),can:()=>{tone('sawtooth',150,40,.2,.07);noise(.15,.05,900)},mis:()=>noise(.25,.05,1800),laser:()=>tone('sawtooth',1200,300,.09,.035),zap:()=>{tone('square',900,100,.2,.06);noise(.1,.05,4000)},
- boom:()=>noise(.28,.08,1000),bigboom:()=>{noise(.7,.18,500);tone('sine',90,25,.6,.15)},exp:()=>noise(.35,.1,700),eshot:()=>tone('triangle',500,200,.07,.02),bomb:()=>tone('sine',500,150,.5,.04),
- blip:()=>{tone('sine',880,880,.08,.05);setTimeout(()=>AC&&tone('sine',1320,1320,.08,.05),110)},alarm:()=>{tone('square',440,440,.15,.04);setTimeout(()=>AC&&tone('square',330,330,.2,.04),170)},
+ /* destruction: a sweeping blast, a low thump and a crackle of debris */
+ boom:()=>{noise(.4,.13,180,2600);tone('sine',120,32,.35,.16);later(()=>noise(.18,.05,500,3200),90)},
+ bigboom:()=>{noise(1.1,.28,90,1900);tone('sine',70,20,1,.3);tone('sawtooth',58,24,.8,.06);later(()=>noise(.5,.12,260,2600),170);later(()=>noise(.4,.08,200,2000),430);later(()=>tone('sine',48,20,.7,.18),260)},
+ exp:()=>{noise(.6,.16,120,1500);tone('sine',90,26,.5,.14)},
+ /* a building falling apart: crunch, deep thump and falling metal pieces */
+ crash:()=>{noise(.8,.2,140,2400);tone('sine',85,22,.7,.2);for(let i=0;i<4;i++){const d=80+i*95+Math.random()*60,f=900+Math.random()*1500;later(()=>{tone('triangle',f,f*.35,.1,.035);noise(.1,.04,2500,5000)},d)}},
+ eshot:()=>tone('triangle',500,200,.07,.02),bomb:()=>tone('sine',500,150,.5,.04),
+ blip:()=>{tone('sine',880,880,.08,.05);later(()=>tone('sine',1320,1320,.08,.05),110)},alarm:()=>{tone('square',440,440,.15,.04);later(()=>tone('square',330,330,.2,.04),170)},
  good:()=>{tone('triangle',660,990,.18,.06)},ui:()=>tone('square',900,700,.04,.03),bad:()=>tone('sawtooth',200,100,.15,.04)};
 function sfx(n){
  if(!SV.snd||!AC||AC.state!=='running')return;
- const now=AC.currentTime,gap=n==='gat'?.045:n==='boom'?.06:.03;if(sndT[n]&&now-sndT[n]<gap)return;sndT[n]=now;
+ const now=AC.currentTime,gap=n==='gat'?.045:n==='boom'?.06:n==='crash'||n==='bigboom'?.12:.03;if(sndT[n]&&now-sndT[n]<gap)return;sndT[n]=now;
  try{SND[n]&&SND[n]()}catch(e){}
 }
+/* ---------- music: dark synth pads, pulsing bass, arpeggio and soft percussion; it builds up when enemies are near ---------- */
+const CHORDS=[[50,53,57],[46,50,53],[53,57,60],[48,52,55]],ARP=[0,1,2,1,0,2,1,2],PENT=[62,65,69,72,74,77];
+const mf=m=>440*Math.pow(2,(m-69)/12);
+let musOn=0,musT=0,musN=0,musI=0;
+function mnote(ty,f,t,dur,v,fc,atk,det){
+ const o=AC.createOscillator(),g=AC.createGain(),fl=AC.createBiquadFilter();
+ o.type=ty;o.frequency.value=f;if(det)o.detune.value=det;fl.type='lowpass';fl.frequency.value=fc||1200;
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+(atk||.01));g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ o.connect(fl);fl.connect(g);g.connect(MUSB);o.start(t);o.stop(t+dur+.05);
+}
+function mkick(t){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(40,t+.15);g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);o.connect(g);g.connect(MUSB);o.start(t);o.stop(t+.2)}
+function mhat(t){const s=AC.createBufferSource(),g=AC.createGain(),fl=AC.createBiquadFilter();s.buffer=getNbuf();fl.type='highpass';fl.frequency.value=7000;g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);s.connect(fl);fl.connect(g);g.connect(MUSB);s.start(t);s.stop(t+.06)}
+function musSched(n,t){
+ const ch=CHORDS[Math.floor(n/16)%4],st=n%16,I=musI;
+ if(st===0){
+  for(const m of ch){mnote('sawtooth',mf(m),t,5.8,.045,600+I*600,1.6,-7);mnote('sawtooth',mf(m),t,5.8,.045,600+I*600,1.6,7)}
+  mnote('sine',mf(ch[0]-12),t,5.8,.1,300,.8);
+ }
+ if(I>.12&&st%2===0)mnote('sawtooth',mf(ch[0]-12+(st%8===6?7:0)),t,.28,.09+.04*I,240+I*600,.01);
+ if(I>.5&&st%2===1)mnote('sawtooth',mf(ch[0]-12),t,.18,.06,300+I*500,.01);
+ if(I>.3&&QL>0){const k=ARP[st%8];mnote('square',mf(ch[k]+12+(st>=8?12:0)),t,.2,.022,1300+I*1500,.005)}
+ if(I>.45&&st%4===0)mkick(t);
+ if(I>.6&&QL>0&&st%2===1)mhat(t);
+ if(I<.4&&st%4===2&&Math.random()<.4){const m=PENT[Math.floor(Math.random()*PENT.length)]+12;mnote('sine',mf(m),t,2.2,.035,3000,.005);mnote('sine',mf(m),t+.47,1.6,.014,3000,.005)}
+ if(n%32===12){mnote('sine',1568,t,.5,.02,4000,.003);mnote('sine',1568,t+.31,.4,.009,4000,.003)}
+}
+function musTick(){
+ if(!AC||AC.state!=='running'||!MUSB)return;
+ const on=SV.snd&&SV.mus!==0;
+ MUSB.gain.setTargetAtTime(on?(G.paused?.12:.5):0,AC.currentTime,.4);
+ const want=G.mode==='play'?Math.min(1,G.E.length/7+(G.boss?.35:0)):0;musI+=(want-musI)*.12;
+ if(musT<AC.currentTime)musT=AC.currentTime+.05;
+ if(!on)return;
+ while(musT<AC.currentTime+.45){musSched(musN,musT);musN++;musT+=.3125}
+}
+function musicStart(){if(musOn)return;musOn=1;musT=AC.currentTime+.1;setInterval(musTick,120)}
+document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden)AC.suspend();else AC.resume()});
 /* ---------- camera: instant-feeling SKY / BASE switch ---------- */
 const CAM={mode:'home',yaw:0,pitch:.6,yv:0,drag:false,cell:null,t:1,fp:new THREE.Vector3(),fq:new THREE.Quaternion(),tp:new THREE.Vector3(),tq:new THREE.Quaternion(),ha:0};
 const _lm=new THREE.Matrix4(),_eu=new THREE.Euler(0,0,0,'YXZ');
@@ -56,7 +110,7 @@ function camTarget(){
 function setCam(m){
  if(CAM.mode===m)return;
  CAM.fp.copy(camera.position);CAM.fq.copy(camera.quaternion);CAM.mode=m;CAM.t=m==='home'?1:0;
- expandGroup.visible=m==='base'&&G.expand;gridLines.visible=m==='base';
+ expandGroup.visible=m==='base'&&G.expand;gridLines.visible=false;
  if(m==='sky'){G.place=null;CAM.yv=0;faceThreat()}
  refreshPanels();
 }
@@ -121,11 +175,14 @@ function blip(x,y,k,sz){
  else if(k==='fig'){rx.moveTo(x,y-sz*1.3);rx.lineTo(x+sz,y+sz);rx.lineTo(x-sz,y+sz);rx.closePath()}
  else if(k==='bom'){rx.moveTo(x,y-sz*1.3);rx.lineTo(x+sz*1.6,y);rx.lineTo(x,y+sz*1.3);rx.lineTo(x-sz*1.6,y);rx.closePath()}
  else if(k==='ste'){rx.moveTo(x,y-sz*1.3);rx.lineTo(x+sz*1.5,y+sz);rx.lineTo(x,y+sz*.2);rx.lineTo(x-sz*1.5,y+sz);rx.closePath()}
+ else if(k==='drn'){rx.moveTo(x-sz,y-sz);rx.lineTo(x+sz,y+sz);rx.moveTo(x+sz,y-sz);rx.lineTo(x-sz,y+sz);rx.lineWidth=1.6;rx.strokeStyle=rx.fillStyle;rx.stroke();rx.lineWidth=1;return}
+ else if(k==='dsr'){rx.arc(x,y,sz*1.1,0,TAU);rx.moveTo(x+sz*1.9,y);rx.arc(x,y,sz*1.9,0,TAU);rx.lineWidth=1.2;rx.strokeStyle=rx.fillStyle;rx.stroke();rx.lineWidth=1;return}
+ else if(k==='zep'){rx.ellipse(x,y,sz*2,sz*1.1,0,0,TAU)}
  else if(k==='spc'||k==='bos'){const n=k==='bos'?8:6,r=k==='bos'?sz*1.6:sz*1.2;for(let i=0;i<n;i++){const a=i/n*TAU;rx[i?'lineTo':'moveTo'](x+Math.cos(a)*r,y+Math.sin(a)*r)}rx.closePath()}
  else rx.rect(x-sz,y-sz,sz*2,sz*2);
  rx.fill();
 }
-const BCOL={hel:'#7f9bff',fig:'#ff6a4d',bom:'#ffb53d',ste:'#b08aff',spc:'#40ffb0',bos:'#ff3d6a'};
+const BCOL={hel:'#7f9bff',fig:'#ff6a4d',bom:'#ffb53d',ste:'#b08aff',spc:'#40ffb0',drn:'#ffa23d',dsr:'#ff4dd2',zep:'#c9a36a',bos:'#ff3d6a'};
 function drawRadar(ts){
  const W=208,C=104,R=G.radR||38,sc=92/R;
  rx.clearRect(0,0,W,W);
