@@ -11,7 +11,7 @@ function dmgStruct(s,d,x,y,z){
  }
  s.hp-=d;s.flash=.15;radioHurt(s);
  if(s.t==='cc'){G.shake=Math.max(G.shake,.2);flashScreen()}
- if(x!==undefined)puff(x,y,z,4,4,AM,.45,.3,6);
+ if(x!==undefined){puff(x,y,z,4,4,AM,.45,.3,6);puff(x,y,z,2,5,0xffd9a0,.16,.25,10);if(Math.random()<.4)debris(x,y,z,1,3,.06,1.5,0)}
  if(s.hp<=0){
   if(s.t==='cc'){s.hp=0;endRun();return}
   G.losses++;G.noLoss=0;addShake(s.x,s.z,.35);note(ST[s.t].n+' destroyed','d');radio('lost_struct',{n:ST[s.t].n},2);removeStruct(s,true);
@@ -229,7 +229,7 @@ function killEnemy(e){
  G.E.splice(i,1);e.alive=0;
  if(e.cone)e.cone.visible=false;if(e.pool)e.pool.visible=false;e.sring.visible=false;
  if(e.cloak&&!e.vis)setCloak(e,false);
- e.wt=e.wm=d.r>2.5?2.4:.8;e.wr=(Math.random()<.5?-1:1)*rnd(2,5);G.W.push(e);
+ debris(e.x,e.y,e.z,d.r>2.5?14:5,6,d.r>2.5?.3:.14,2);e.wt=e.wm=d.r>2.5?2.4:.8;e.wr=(Math.random()<.5?-1:1)*rnd(2,5);G.W.push(e);
  puff(e.x,e.y,e.z,8,5,AM,.9,.5,3);puff(e.x,e.y,e.z,d.r>2.5?24:9,d.r>2.5?14:9,0xffd9a0,.26,.9,14,3);ringFx(e.x,e.y,e.z,d.r*2.4,0xffc46a,.4);sfx(d.r>2.5?'bigboom':'boom');addShake(e.x,e.z,d.r>2.5?.5:.05);
  if(e.suic){e.suic=0;e.wt=e.wm=.05;if(e.grp)e.grp.alive--;return}
  if(G.demo)return;
@@ -253,6 +253,7 @@ function updWrecks(dt){
   e.bank+=e.wr*dt;e.yaw+=e.wr*.25*dt;
   e.g.position.set(e.x,e.y,e.z);e.g.rotation.set(0,e.yaw,e.bank);
   if(Math.random()<dt*40)puff(e.x,e.y,e.z,1,1,Math.random()<.5?0xff7a3a:0x777788,1.1,.7,-1);
+  if(Math.random()<dt*(e.k==='bos'?9:3))debris(e.x,e.y,e.z,1,2,e.k==='bos'?.3:.12,0);
   if(e.k==='bos'&&Math.random()<dt*6){const px=e.x+rnd(-6,6),pz=e.z+rnd(-6,6);puff(px,e.y+rnd(-1,2),pz,12,6,AM,1.4,.9,2);ringFx(px,e.y,pz,5,0xffc46a,.5);sfx('boom')}
   if(e.wt<=0||e.y<=.4){wreckEnd(e);G.W.splice(i,1)}
  }
@@ -263,6 +264,9 @@ function wreckEnd(e){
  ringFx(e.x,y,e.z,d.r*3.2,0xff8a4a,.55);
  if(e.k==='bos')for(let k=0;k<6;k++)puff(e.x+rnd(-6,6),e.y+rnd(-2,2),e.z+rnd(-6,6),20,8,AM,1.4,1.2,2);
  sfx(d.r>2.5?'bigboom':'boom');addShake(e.x,e.z,big>2?.8:big>1?.14:.05);
+
+ debris(e.x,y,e.z,Math.round(9*big),8*Math.min(big,2),.15*big,3);
+ if(hasCell(Math.floor(e.x/CELL),Math.floor(e.z/CELL))&&y<3){addScorch(e.x,e.z,1.2*big);addFire(e.x,gAt(e.x,e.z),e.z,2.5+big,big>2?2:1)}
  e.g.visible=false;(POOL[e.k]||(POOL[e.k]=[])).push(e);
 }
 function dropBlueprint(){

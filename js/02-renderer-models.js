@@ -1,7 +1,7 @@
 'use strict';
 /* ---------- renderer / scene ---------- */
 const canvas=$('gl');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:SV.q>=2,powerPreference:'high-performance'});
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
 renderer.setClearColor(0x02030a);
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;
 const scene=new THREE.Scene();
@@ -15,7 +15,7 @@ const under=new THREE.DirectionalLight(0x3a5aa0,0.34);under.position.set(10,-40,
 let QL=SV.q;
 function resize(){
  const w=innerWidth,h=innerHeight,dpr=window.devicePixelRatio||1;
- renderer.setPixelRatio(Math.min(dpr,[0.7,1,1.75][QL]));
+ renderer.setPixelRatio(Math.min(dpr,[.85,1.5,2][QL]));
  renderer.setSize(w,h,false);
  camera.aspect=w/h;camera.fov=w/h<0.8?64:52;camera.updateProjectionMatrix();
 }
@@ -27,8 +27,8 @@ const box=(w,h,d,c,x,y,z,o)=>part(new THREE.BoxGeometry(w,h,d),c,x,y,z,o);
 const cyl=(rt,rb,h,sg,c,x,y,z,o)=>part(new THREE.CylinderGeometry(rt,rb,h,sg),c,x,y,z,o);
 const cone=(r,h,sg,c,x,y,z,o)=>part(new THREE.ConeGeometry(r,h,sg),c,x,y,z,o);
 const oct=(r,c,x,y,z,o)=>part(new THREE.OctahedronGeometry(r),c,x,y,z,o);
-const sph=(r,c,x,y,z,o)=>part(new THREE.SphereGeometry(r,14,10),c,x,y,z,o);
-const tor=(r,t,c,x,y,z,o)=>part(new THREE.TorusGeometry(r,t,6,20),c,x,y,z,Object.assign({r:[Math.PI/2,0,0]},o));
+const sph=(r,c,x,y,z,o)=>part(new THREE.SphereGeometry(r,20,14),c,x,y,z,o);
+const tor=(r,t,c,x,y,z,o)=>part(new THREE.TorusGeometry(r,t,8,28),c,x,y,z,Object.assign({r:[Math.PI/2,0,0]},o));
 const FLAT=[Math.PI/2,0,0];
 function join(list){
  if(!list.length)return null;
@@ -71,7 +71,7 @@ const matLand=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,sp
 let _sd=12345;const rn=()=>(_sd=(_sd*16807)%2147483647)/2147483647;
 function mkTex(kind){
  try{
-  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.scale(2,2);
   if(kind==='metal'){
    x.fillStyle='#c4c4c4';x.fillRect(0,0,128,128);
    for(let i=0;i<150;i++){const y=rn()*128,l=10+rn()*60,xx=rn()*128;x.fillStyle=rn()>.5?'rgba(255,255,255,'+(.04+rn()*.07)+')':'rgba(0,0,0,'+(.04+rn()*.07)+')';x.fillRect(xx,y,l,1)}
@@ -86,7 +86,7 @@ function mkTex(kind){
    for(let i=0;i<14;i++){x.strokeStyle='rgba(0,0,0,.35)';x.lineWidth=1;x.beginPath();let a=rn()*128,b=rn()*128;x.moveTo(a,b);for(let k=0;k<4;k++){a+=rn()*18-9;b+=rn()*18-9;x.lineTo(a,b)}x.stroke()}
    for(let i=0;i<10;i++){const gx=rn()*128,gy=rn()*128,gr=x.createRadialGradient(gx,gy,1,gx,gy,12+rn()*20);gr.addColorStop(0,'rgba(0,0,0,.3)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,128,128)}
   }
-  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;try{t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())}catch(e){}return t;
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;try{t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())}catch(e){}return t;
  }catch(e){return null}
 }
 const texMetal=mkTex('metal'),texLand=mkTex('land');
@@ -123,7 +123,7 @@ function buildEnv(){
 moon.shadow.mapSize.set(1024,1024);{const sc=moon.shadow.camera;sc.left=-30;sc.right=30;sc.top=30;sc.bottom=-30;sc.near=20;sc.far=150;moon.shadow.bias=-.0006;moon.shadow.normalBias=.03}
 const matTerrain=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:false,specular:0x5a6470,shininess:30});
 detailize(matTerrain,texLand,'.42','.8',true);
-detailize(matMetal,texMetal,'.55','.85',true);detailize(matLand,texLand,'.42','.8',true);detailize(matLit,texMetal,'.3','.7',false);
+detailize(matMetal,texMetal,'1.15','.85',true);detailize(matLand,texLand,'.42','.8',true);detailize(matLit,texMetal,'1.9','.65',false);
 const ELIGHTS=[0,1,2,3].map(()=>new THREE.PointLight(0xffffff,0,48,1.6));let eLcount=3;
 function applyLights(){
  for(const l of ELIGHTS)scene.remove(l);

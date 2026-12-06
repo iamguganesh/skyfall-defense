@@ -120,21 +120,33 @@ function radUI(){
 function radPick(){
  try{
   const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return null;
-  return vs.find(v=>/daniel|david|alex|fred|george|mark|male|guy|james|ryan/i.test(v.name))||vs.find(v=>/en-(US|GB)/i.test(v.lang))||vs[0];
+  const best=[/natural.*(guy|ryan|davis|christopher|eric|roger|steffan|brian|andrew)|(guy|ryan|davis|christopher|eric|roger|steffan|brian|andrew).*(natural|online)/i,/google uk english male/i,/daniel|aaron|arthur|oliver|alex|fred|tom\b/i,/david|mark|george|james|male|guy|ryan/i];
+  for(const re of best){const v=vs.find(x=>re.test(x.name));if(v)return v}
+  return vs.find(v=>/en-(US|GB)/i.test(v.lang))||vs[0];
  }catch(e){return null}
 }
 function radSquelch(on){
  if(!AC||AC.state!=='running'||!SV.snd)return;
  try{noise(on?.07:.05,.05,on?6000:4000,on?9000:7000);tone('square',on?1900:1300,on?1100:800,.04,.025)}catch(e){}
 }
+let radHiss=0;
 function radSpeak(t,prio){
  if(!SV.snd||SV.cmd===0||!('speechSynthesis' in window))return;
  try{
   const ss=speechSynthesis;if(ss.speaking||ss.pending)ss.cancel();
-  const u=new SpeechSynthesisUtterance(t);u.rate=1.4;u.pitch=.6;u.volume=1;
-  if(!radVoice)radVoice=radPick();if(radVoice){u.voice=radVoice;u.lang=radVoice.lang}else u.lang='en-US';
-  u.onstart=()=>radSquelch(true);u.onend=()=>radSquelch(false);
-  ss.speak(u);
+  if(!radVoice)radVoice=radPick();
+  /* real operators bark short clipped orders: each sentence is its own breath, the voice stays near normal pitch with small random changes so it never sounds looped */
+  const parts=t.replace(/\.\.\./g,',').match(/[^.!?]+[.!?]*/g)||[t],n=parts.length;
+  parts.forEach((p,i)=>{
+   p=p.trim();if(!p)return;
+   const u=new SpeechSynthesisUtterance(p),last=i===n-1,ord=/!$/.test(p);
+   u.rate=(ord?1.22:1.12)+Math.random()*.1;u.pitch=(ord?.98:.9)+Math.random()*.08-(last?.04:0);u.volume=1;
+   if(radVoice){u.voice=radVoice;u.lang=radVoice.lang}else u.lang='en-US';
+   if(i===0)u.onstart=()=>{radSquelch(true);clearInterval(radHiss);radHiss=setInterval(()=>{try{if(AC&&AC.state==='running')noise(.2,.011,3400,2600)}catch(e){}},180)};
+   if(last)u.onend=()=>{clearInterval(radHiss);radSquelch(false)};
+   u.onerror=()=>{clearInterval(radHiss)};
+   ss.speak(u);
+  });
  }catch(e){}
 }
 function radSay(t,prio){
@@ -179,15 +191,25 @@ const CAM={mode:'home',yaw:0,pitch:.6,yv:0,drag:false,cell:null,t:1,fp:new THREE
 const _lm=new THREE.Matrix4(),_eu=new THREE.Euler(0,0,0,'YXZ');
 function lookQ(pos,tgt,q){_lm.lookAt(pos,tgt,_up);q.setFromRotationMatrix(_lm)}
 /* SKY camera stands on the ground between the defenses (nearest free cell to the core) */
+const walkOK=(x,z)=>{const i=Math.floor(x/CELL),j=Math.floor(z/CELL);return hasCell(i,j)&&!G.occ.has(i+','+j)};
 function skyCell(){
  const c=CAM.cell;
- if(c&&hasCell(c[2],c[3])&&!G.occ.has(c[2]+','+c[3]))return c;
+ if(c){const i=Math.floor(c[0]/CELL),j=Math.floor(c[1]/CELL);if(walkOK(c[0],c[1])){c[2]=i;c[3]=j;return c}}
  const cc=G.cc||{x:0,z:0},tx=cc.x,tz=cc.z+2.6;let best=null,bd=1e9;
  for(let i=-15;i<=14;i++)for(let j=-15;j<=14;j++){
   if(!hasCell(i,j)||G.occ.has(i+','+j))continue;
   const w=cellW(i,j),d=(w[0]-tx)**2+(w[1]-tz)**2;if(d<bd){bd=d;best=[w[0],w[1],i,j]}
  }
- return CAM.cell=best||[cc.x,cc.z+2.6,0,0];
+ CAM.gy=null;return CAM.cell=best||[cc.x,cc.z+2.6,0,0];
+}
+/* free walking: stick or WASD moves you over open ground, buildings and cut-away edges block you */
+function walk(dt){
+ const fw=CAM.mz||0,rt=CAM.mx||0;if(!fw&&!rt)return;
+ const c=skyCell(),sy=Math.sin(CAM.yaw),cy=Math.cos(CAM.yaw),sp=3.6*dt,l=Math.max(1,Math.hypot(fw,rt));
+ const dx=(-sy*fw+cy*rt)/l*sp,dz=(-cy*fw-sy*rt)/l*sp;
+ if(walkOK(c[0]+dx,c[1]))c[0]+=dx;
+ if(walkOK(c[0],c[1]+dz))c[1]+=dz;
+ CAM.bob=(CAM.bob||0)+dt*8;
 }
 function faceThreat(){
  const c=skyCell();let best=null,bd=1e9;
@@ -197,7 +219,7 @@ function faceThreat(){
 function camTarget(){
  const cc=G.cc?G.cc:{x:0,z:0};
  if(CAM.mode==='sky'){
-  const c=skyCell();CAM.tp.set(c[0],.85,c[1]);_eu.set(CAM.pitch,CAM.yaw,0);CAM.tq.setFromEuler(_eu);return;
+  const c=skyCell(),gy=terrH(c[0],c[1])+.85;CAM.gy=CAM.gy==null?gy:CAM.gy+(gy-CAM.gy)*.25;CAM.tp.set(c[0],CAM.gy+((CAM.mx||CAM.mz)?Math.sin(CAM.bob||0)*.018:0),c[1]);_eu.set(CAM.pitch,CAM.yaw,0);CAM.tq.setFromEuler(_eu);return;
  }
  if(CAM.mode==='home'){
   const a=CAM.ha;CAM.tp.set(cc.x+Math.sin(a)*15,3.4,cc.z+Math.cos(a)*15);lookQ(CAM.tp,_v.set(cc.x,6.5,cc.z),CAM.tq);return;
@@ -219,6 +241,8 @@ function setCam(m){
 }
 function updCam(dt){
  if(CAM.mode==='home')CAM.ha+=dt*.08;
+ if(CAM.mode==='sky'&&G.mode==='play'&&!G.paused)walk(dt);
+ if(window.joyVis)joyVis(CAM.mode==='sky'&&G.mode==='play');
  if(CAM.mode==='sky'&&!CAM.drag&&Math.abs(CAM.yv)>.002){CAM.yaw+=CAM.yv*dt;CAM.yv*=Math.max(0,1-3.5*dt)}
  const tf=CAM.mode==='sky'?(camera.aspect<.8?80:64):(camera.aspect<.8?64:52);
  if(Math.abs(camera.fov-tf)>.05){camera.fov+=(tf-camera.fov)*Math.min(1,dt*12);camera.updateProjectionMatrix();setK()}
@@ -236,11 +260,10 @@ function clearWorld(){
  for(const m of G.secs.values())land.remove(m);G.secs.clear();G.occ.clear();parts.l.fill(0);
 }
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const PROT=new Set();
 function newRun(demo){
- clearWorld();TSEED=(Math.random()*997|0)+1;
+ clearWorld();const dly=DAILY&&!demo;TSEED=dly?(dayNum()*7%997)+1:(Math.random()*997|0)+1;DRNG=dly?mulberry(dayNum()):null;
  Object.assign(G,{t:0,score:0,kills:0,earned:0,losses:0,dome:0,boss:0,storm:0,meteor:0,mT:0,pf:1,gen:6,use:0,radR:38,radAcc:0,radLv:0,dealt:{k:0,m:0,e:0},adapt:{k:0,m:0,e:0},ab:{dome:0,emp:0,strike:0,fix:0},armed:false,
-  evLast:'',evNext:70,next:demo?2:6,bossNext:330,minute:0,adNext:150,chP:{},chDone:{},noRep:0,noLoss:0,bestStreak:0,strong:{hp:0,n:'None'},newBP:[],stageMax:1,bossKills:0,rpGain:0,sel:null,place:null,tab:0,expand:false,paused:false,demo});
+  evLast:'',evNext:70,next:demo?2:6,bossNext:330,minute:0,adNext:150,chP:{},chDone:{},noRep:0,noLoss:0,bestStreak:0,strong:{hp:0,n:'None'},newBP:[],stageMax:1,bossKills:0,rpGain:0,sel:null,place:null,tab:0,expand:false,paused:false,demo,daily:dly});
  const un=CH.filter(c=>!SV.chal[c.id]),dn=CH.filter(c=>SV.chal[c.id]);G.ch=shuffle(un).concat(shuffle(dn)).slice(0,3).map(c=>c.id);
  PROT.clear();for(const [t,i,j] of[['cc',-1,-1],['gat',1,-1],['las',-3,-1],['mis',-1,1],['flak',1,1],['can',-3,1]]){const w=t==='cc'?2:ST[t].w;for(let a=0;a<w;a++)for(let b=0;b<w;b++)PROT.add((i+a)+','+(j+b))}
  addSection(0,0,true);G.cc=addStruct('cc',null,-1,-1,1,true);addStruct('gat',null,1,-1,1,true);
@@ -249,11 +272,11 @@ function newRun(demo){
  rebuildExpand();expandGroup.visible=false;ghostOff();slowTick();
  domeMesh.visible=false;
 }
-function startRun(){
- audioInit();newRun(false);G.mode='play';CAM.mode='x';setCam('base');
+function startRun(daily){
+ audioInit();DAILY=!!daily;newRun(false);G.mode='play';CAM.mode='x';setCam('base');
  show('hud',1);show('home',0);show('result',0);show('pause',0);show('modal',0);refreshPanels();updHUD(true);
  if(SV.runs===0){toast('Pick a turret card, tap land to place it');setTimeout(()=>toast('Tap SKY MODE to watch the fight'),2400)}
- sfx('good');setTimeout(()=>radio('start',null,2),900);
+ sfx('good');setTimeout(()=>radio('start',null,2),900);if(G.daily)setTimeout(()=>toast('DAILY SORTIE: same map for everyone'),700);
 }
 function goHome(){
  newRun(true);G.mode='home';CAM.mode='x';setCam('home');
@@ -264,12 +287,16 @@ function endRun(){
  G.mode='over';const c=G.cc;radSay(RADIO.lost[Math.floor(Math.random()*RADIO.lost.length)],4);
  for(let i=0;i<8;i++)puff(c.x+rnd(-1,1),rnd(.5,3),c.z+rnd(-1,1),20,8,AM,1.4,1.2,2);sfx('bigboom');
  const stage=stageOf(G.secs.size),rp=Math.floor(G.score/150)+Math.floor(G.kills*.15)+Math.floor(G.t/20)+stage*3+G.bossKills*10;
- const R=SV.rec,nw={};
+ const R=SV.rec,nw={},prev={time:R.time,score:R.score};
  if(G.t>R.time){nw.time=1;R.time=G.t}if(G.score>R.score){nw.score=1;R.score=G.score}
  const pk=R.kills;R.kills+=G.kills;if(stage>R.stage){nw.stage=1;R.stage=stage}
  if(G.strong.hp>R.strongHp){nw.strong=1;R.strongHp=G.strong.hp;R.strong=G.strong.n}
  if(G.bestStreak>R.streak){nw.streak=1;R.streak=G.bestStreak}
- SV.rp+=rp;SV.runs++;save();G.res={rp,nw,stage,pk};
+ let dl=null;
+ if(G.daily){const D=SV.daily=SV.daily||{},td=dayNum(),yd=dayNum(new Date(Date.now()-864e5));
+  if(D.last!==td){D.streak=D.last===yd?(D.streak||0)+1:1;D.last=td;D.best=0;D.plays=0}
+  D.plays++;const nb=G.score>D.best;if(nb)D.best=G.score;dl={best:D.best,nb,streak:D.streak,day:td,plays:D.plays}}
+ SV.rp+=rp;SV.runs++;save();G.res={rp,nw,stage,pk,prev,dl};
  show('hud',0);setTimeout(showResult,1200);
 }
 /* ---------- radar ---------- */

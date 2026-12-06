@@ -96,7 +96,7 @@ $('mX').addEventListener('click',()=>{
 });
 document.querySelectorAll('.mb[data-m]').forEach(b=>b.addEventListener('click',()=>{audioInit();sfx('ui');openModal(b.dataset.m)}));
 $('bPlay').addEventListener('click',()=>{audioInit();if(!SV.help){SV.help=1;save();pendingStart=true;openModal('how')}else startRun()});
-$('rAgain').addEventListener('click',()=>startRun());
+$('rAgain').addEventListener('click',()=>startRun(G.daily));
 $('rHome').addEventListener('click',()=>goHome());
 function showResult(){
  const r=G.res,R=SV.rec,nw=r.nw,tag=k=>nw[k]?' <span class="new">NEW BEST</span>':'';
@@ -106,8 +106,38 @@ function showResult(){
  h+=`<div class="rs">${row('Research Points earned','<span style="color:var(--vi)">+'+(r.rp+G.rpGain)+'</span>')}${row('Total Research Points',SV.rp)}</div>`;
  h+=`<div class="rs">${row('Final score'+(nw.score?'':' vs best'),nw.score?'<span class="new">NEW BEST</span>':fmt(G.score)+' / '+fmt(R.score))}${row('Best survival',tfmt(R.time))}</div>`;
  if(G.newBP.length)h+='<div class="sec">NEW BLUEPRINTS</div>'+G.newBP.map(k=>`<div class="li" style="--rc:${RCOL[VAR[k].r]}">${ic(VAR[k].b)}<div class="t"><b>${VAR[k].n}</b><span>${RAR[VAR[k].r]} · ${VAR[k].d}</span></div></div>`).join('');
+ /* one more try: how close you were, what you unlock next, and the daily result */
+ const pv=r.prev;let hk='';
+ if(nw.time)hk+=`<div class="rs"><span>New survival record</span><b style="color:var(--gn)">+${Math.max(1,Math.round(G.t-pv.time))}s over your old best</b></div>`;
+ else if(pv.time>0&&G.t>pv.time*.55)hk+=`<div class="rs"><span>So close!</span><b style="color:var(--am)">${Math.max(1,Math.round(pv.time-G.t))}s short of your best</b></div>`;
+ const nx=RES.filter(x=>!SV.unl[x.id]).sort((a,b)=>a.c-b.c)[0];
+ if(nx){const left=nx.c-SV.rp;hk+=`<div class="rs"><span>Next unlock: ${nx.n}</span><b style="color:var(--vi)">${left<=0?'READY TO BUY':left+' RP to go'}</b></div><div style="height:6px;background:rgba(255,255,255,.12);margin:-2px 0 8px"><i style="display:block;height:100%;width:${Math.min(100,Math.round(SV.rp/nx.c*100))}%;background:var(--vi)"></i></div>`}
+ if(r.dl)hk=`<div class="sec">DAILY SORTIE ${dayLbl(r.dl.day)}</div><div class="rs"><span>Today's best score</span><b>${fmt(r.dl.best)}${r.dl.nb?' <span class="new">NEW</span>':''}</b><span>Daily streak</span><b>${r.dl.streak} day${r.dl.streak>1?'s':''}</b><span>Attempts today</span><b>${r.dl.plays}</b></div>`+hk;
+ h+=hk+'<button class="btn p" id="rShare" style="width:100%;margin:6px 0">SHARE RESULT</button>';
  $('rBody').innerHTML=h;show('result',1);sfx('bad');
 }
+const dayLbl=d=>{const s=String(d);return s.slice(6)+'/'+s.slice(4,6)};
+$('rBody').addEventListener('click',e=>{
+ if(!e.target.closest('#rShare'))return;
+ const t='SKYFALL DEFENSE'+(G.daily?' · Daily '+dayLbl(dayNum()):'')+' | Survived '+tfmt(G.t)+' | Score '+fmt(G.score)+' | '+STAGES[G.res.stage-1]+' land | Can you beat it?';
+ if(navigator.share)navigator.share({text:t}).catch(()=>{});
+ else if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('Result copied')).catch(()=>toast(t));
+ else toast(t);
+});
+/* ---------- daily sortie button on the home screen ---------- */
+{
+ const st=document.createElement('style');
+ st.textContent='#bDaily{padding:11px;font-family:var(--d);font-weight:700;color:#ffe2b0;background:linear-gradient(100deg,#4a3410,#7a5a1c);border:0;display:flex;flex-direction:column;align-items:center;gap:2px;letter-spacing:3px;font-size:17px;clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);box-shadow:inset 0 0 0 1px #ffb53d;transition:transform .1s}#bDaily small{font-size:11px;letter-spacing:1px;color:#ffcf8a;font-weight:400}#bDaily:active{transform:scale(.96)}';
+ document.head.appendChild(st);
+ const bd=document.createElement('button');bd.id='bDaily';$('bPlay').insertAdjacentElement('afterend',bd);
+ window.dailyBtn=()=>{
+  const D=SV.daily,td=dayNum(),yd=dayNum(new Date(Date.now()-864e5)),done=D&&D.last===td,stk=D&&(D.last===td||D.last===yd)?D.streak:0;
+  bd.innerHTML='DAILY SORTIE '+dayLbl(td)+'<small>'+(done?'Today best '+fmt(D.best)+' · try again':'Same map for everyone, new each day')+(stk?' · streak '+stk+'d':'')+'</small>';
+ };
+ bd.addEventListener('click',()=>{audioInit();startRun(true)});
+ dailyBtn();
+}
+const _gh=goHome;goHome=function(){_gh();dailyBtn()};
 /* ---------- boot ---------- */
 const pch=document.createElement('div');pch.id='pCh';pch.style.cssText='width:100%;max-width:360px';$('pause').insertBefore(pch,$('pause').querySelector('.menu'));
 function setK(){const k=renderer.domElement.height/2/Math.tan(camera.fov*Math.PI/360);pMat.uniforms.uK.value=k;lampMat.uniforms.uK.value=k}

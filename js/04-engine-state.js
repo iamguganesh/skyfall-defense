@@ -87,6 +87,92 @@ function updRings(dt){
   const f=1-r.l/r.ml;r.m.scale.setScalar(r.s*(.15+f*.85));r.m.material.opacity=(1-f)*.9;if(!r.flat)r.m.quaternion.copy(camera.quaternion);
  }
 }
+
+/* ---------- destruction effects: flying debris chunks, collapsing buildings, scorch marks, fires, damage smoke ---------- */
+const DMAX=150,DB={px:new Float32Array(DMAX),py:new Float32Array(DMAX),pz:new Float32Array(DMAX),vx:new Float32Array(DMAX),vy:new Float32Array(DMAX),vz:new Float32Array(DMAX),
+ rx:new Float32Array(DMAX),ry:new Float32Array(DMAX),rz:new Float32Array(DMAX),sx:new Float32Array(DMAX),sy:new Float32Array(DMAX),sz:new Float32Array(DMAX),
+ wx:new Float32Array(DMAX),wy:new Float32Array(DMAX),wz:new Float32Array(DMAX),l:new Float32Array(DMAX),hot:new Float32Array(DMAX),n:0};
+const debMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshPhongMaterial({color:0xffffff,flatShading:true,specular:0x9aa4b4,shininess:50}),DMAX);
+debMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);debMesh.frustumCulled=false;debMesh.castShadow=false;scene.add(debMesh);
+{const z=new THREE.Matrix4().makeScale(0,0,0);for(let i=0;i<DMAX;i++){debMesh.setMatrixAt(i,z);debMesh.setColorAt(i,_c.setHex(0x444a54))}debMesh.instanceColor.needsUpdate=true}
+const gAt=(x,z)=>hasCell(Math.floor(x/CELL),Math.floor(z/CELL))?terrH(x,z):GY;
+const _dm=new THREE.Matrix4(),_dq=new THREE.Quaternion(),_de=new THREE.Euler(),_dp=new THREE.Vector3(),_ds=new THREE.Vector3(),_dz=new THREE.Matrix4().makeScale(0,0,0);
+const DCOL=[0x3a404a,0x4d545f,0x6a7380,0xb9c2cf,0x2a2e36];
+function debris(x,y,z,n,spd,sz,up,hot){
+ n=Math.max(1,Math.round(n*[.45,.75,1][QL]));
+ for(let i=0;i<n;i++){
+  const k=DB.n=(DB.n+1)%DMAX,a=Math.random()*TAU,sp=spd*(.35+Math.random()*.8);
+  DB.px[k]=x+rnd(-.25,.25);DB.py[k]=y;DB.pz[k]=z+rnd(-.25,.25);
+  DB.vx[k]=Math.cos(a)*sp;DB.vz[k]=Math.sin(a)*sp;DB.vy[k]=rnd(.4,1)*sp*.8+(up||3);
+  DB.rx[k]=Math.random()*6;DB.ry[k]=Math.random()*6;DB.rz[k]=Math.random()*6;
+  DB.wx[k]=rnd(-9,9);DB.wy[k]=rnd(-9,9);DB.wz[k]=rnd(-9,9);
+  const s=sz*(.5+Math.random()*.9);DB.sx[k]=s*rnd(.6,1.8);DB.sy[k]=s*rnd(.25,.8);DB.sz[k]=s*rnd(.6,1.4);
+  DB.l[k]=rnd(3.5,6);DB.hot[k]=hot===0?0:rnd(.8,1.8);
+  debMesh.setColorAt(k,_c.setHex(DCOL[Math.floor(Math.random()*DCOL.length)]));debMesh.instanceColor.needsUpdate=true;
+ }
+}
+/* scorch marks and fires left behind */
+const SCORCH=[],FIRES=[],COLL=[];
+const scorchGeo=new THREE.CircleGeometry(1,20);
+function addScorch(x,z,size){
+ let m=null;for(const q of SCORCH)if(q.l<=0){m=q;break}
+ if(!m){if(SCORCH.length>=18)return;m={m:new THREE.Mesh(scorchGeo,new THREE.MeshBasicMaterial({map:shadTex||null,color:0x000000,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})),l:0};m.m.rotation.x=-Math.PI/2;scene.add(m.m);SCORCH.push(m)}
+ m.m.position.set(x,gAt(x,z)+.045,z);m.m.scale.setScalar(size);m.m.rotation.z=Math.random()*6;m.l=m.ml=45;m.m.visible=true;m.m.material.opacity=.8;
+}
+function addFire(x,y,z,t,big){FIRES.push({x,y,z,t,big:big||1})}
+/* a destroyed building shakes, tilts, sinks and crumbles in a cloud of dust, then burns */
+function startCollapse(s){
+ const g=s.mesh,big=s.w===2?1.7:1;
+ if(s.dome){g.remove(s.dome);s.dome.geometry.dispose();s.dome.material.dispose()}
+ COLL.push({g,x:s.x,y:s.y,z:s.z,t:0,T:.95+.25*big,tx:(Math.random()<.5?-1:1)*rnd(.12,.3),tz:(Math.random()<.5?-1:1)*rnd(.12,.3),pt:0,big});
+ debris(s.x,s.y+.5,s.z,12*big,6.5,.17*big,4);debris(s.x,s.y+.8,s.z,4*big,3,.1,7,0);
+ ringFx(s.x,s.y+.12,s.z,3.4*big,0xffb070,.5,true);ringFx(s.x,s.y+.2,s.z,5.2*big,0x8a8070,.8,true);
+ flashLight(s.x,s.y+1,s.z,0xff9040,2.4*big);
+}
+function updCollapse(dt){
+ for(let i=COLL.length-1;i>=0;i--){
+  const c=COLL[i];c.t+=dt;const k=Math.min(1,c.t/c.T),e=k*k,g=c.g;
+  g.position.set(c.x+Math.sin(c.t*70)*.05*(1-k),c.y-e*.95*c.big,c.z+Math.cos(c.t*63)*.05*(1-k));
+  g.rotation.x=c.tx*e;g.rotation.z=c.tz*e;g.scale.y=1-e*.62;
+  c.pt-=dt;if(c.pt<=0){c.pt=.05;puff(c.x+rnd(-.6,.6)*c.big,c.y+.1,c.z+rnd(-.6,.6)*c.big,2,1.8,0x7a7468,1.2*c.big,1.1,-.5);if(Math.random()<.4)puff(c.x+rnd(-.4,.4),c.y+.6,c.z+rnd(-.4,.4),2,3,0xffd9a0,.2,.4,9)}
+  if(k>=1){scene.remove(g);COLL.splice(i,1);addFire(c.x,c.y,c.z,5.5,c.big);addScorch(c.x,c.z,2.1*c.big);puff(c.x,c.y+.4,c.z,10,3,0x5a5550,1.8,1.5,-.8)}
+ }
+}
+function updFx(dt){
+ /* debris */
+ const hasG=G.mode==='play'||G.mode==='home';
+ for(let i=0;i<DMAX;i++){
+  if(DB.l[i]<=0){if(DB.sx[i]!==0){DB.sx[i]=0;debMesh.setMatrixAt(i,_dz)}continue}
+  DB.l[i]-=dt;DB.vy[i]-=16*dt;
+  DB.px[i]+=DB.vx[i]*dt;DB.py[i]+=DB.vy[i]*dt;DB.pz[i]+=DB.vz[i]*dt;
+  const gy=gAt(DB.px[i],DB.pz[i])+DB.sy[i]*.5;let rest=0;
+  if(DB.py[i]<gy){DB.py[i]=gy;if(DB.vy[i]<-1.4){DB.vy[i]=-DB.vy[i]*.3;DB.vx[i]*=.55;DB.vz[i]*=.55;DB.wx[i]*=.5;DB.wy[i]*=.5;DB.wz[i]*=.5}else{DB.vy[i]=0;DB.vx[i]*=.85;DB.vz[i]*=.85;DB.wx[i]*=.8;DB.wy[i]*=.8;DB.wz[i]*=.8;rest=1}}
+  DB.rx[i]+=DB.wx[i]*dt;DB.ry[i]+=DB.wy[i]*dt;DB.rz[i]+=DB.wz[i]*dt;
+  if(DB.hot[i]>0){DB.hot[i]-=dt;if(Math.random()<dt*16)puff(DB.px[i],DB.py[i],DB.pz[i],1,.5,Math.random()<.45?0xff8a3a:0x4a4a52,.5,.55,-1.6)}
+  const sc=Math.min(1,DB.l[i]/.7);
+  _de.set(DB.rx[i],DB.ry[i],DB.rz[i]);_dq.setFromEuler(_de);_dp.set(DB.px[i],DB.py[i],DB.pz[i]);_ds.set(DB.sx[i]*sc,DB.sy[i]*sc,DB.sz[i]*sc);
+  _dm.compose(_dp,_dq,_ds);debMesh.setMatrixAt(i,_dm);
+ }
+ debMesh.instanceMatrix.needsUpdate=true;
+ updCollapse(dt);
+ for(const m of SCORCH){if(m.l<=0)continue;m.l-=dt;if(m.l<=0){m.m.visible=false;continue}m.m.material.opacity=.8*Math.min(1,m.l/12)}
+ for(let i=FIRES.length-1;i>=0;i--){
+  const f=FIRES[i];f.t-=dt;if(f.t<=0){FIRES.splice(i,1);continue}
+  const k=Math.min(1,f.t/1.5);
+  if(Math.random()<dt*16*k)puff(f.x+rnd(-.3,.3)*f.big,f.y+.15,f.z+rnd(-.3,.3)*f.big,1,.7,Math.random()<.5?0xff7a2a:0xffc46a,.8*f.big,.55,-4);
+  if(Math.random()<dt*7)puff(f.x+rnd(-.3,.3),f.y+.5,f.z+rnd(-.3,.3),1,.5,0x2c2c32,1.3*f.big,1.7,-1.2);
+ }
+ if(!hasG||G.demo)return;
+ /* damaged buildings smoke, then burn; badly hurt aircraft trail smoke */
+ for(const s of G.S){
+  if(s.hp>=s.maxhp*.5||s.t==='cc')continue;
+  s.fxT=(s.fxT||0)-dt;if(s.fxT>0)continue;
+  const low=s.hp<s.maxhp*.25;s.fxT=rnd(.18,.42)*(low?.6:1);
+  puff(s.x+rnd(-.3,.3),s.y+.7+rnd(0,.4),s.z+rnd(-.3,.3),1,.7,0x2c2c32,.9,1.5,-1.4);
+  if(low){puff(s.x+rnd(-.3,.3),s.y+.6,s.z+rnd(-.3,.3),1,.6,0xff7a2a,.55,.45,-3);if(Math.random()<.4)puff(s.x,s.y+.9,s.z,2,2.5,0xffd9a0,.18,.3,9)}
+ }
+ for(const e of G.E){if(e.hp<e.maxhp*.4&&Math.random()<dt*9){puff(e.x,e.y,e.z,1,.4,0x2a2a30,.9,1.1,-.5);if(e.hp<e.maxhp*.2&&Math.random()<.5)puff(e.x,e.y,e.z,1,.5,0xff7a2a,.6,.4,-2)}}
+}
 /* land sections rise from below when bought */
 const RISE=[];
 function updRise(dt){
@@ -102,7 +188,7 @@ const G={mode:'home',paused:false,demo:true,t:0,score:0,kills:0,credits:0,earned
  ch:[],chP:{},noRep:0,noLoss:0,bestStreak:0,strong:{hp:0,n:'None'},newBP:[],stageMax:1,tick:0,groups:[],bossKills:0,steK:0};
 const cellW=(i,j)=>[(i+.5)*CELL,(j+.5)*CELL];
 const secOfCell=(i,j)=>[Math.floor((i+3)/SEC),Math.floor((j+3)/SEC)];
-const hasCell=(i,j)=>{const s=secOfCell(i,j);return G.secs.has(secKey(s[0],s[1]))};
+const hasCell=(i,j)=>cellPresent(i,j);
 /* effective structure stats */
 function stats(s){
  const b=ST[s.t],v=s.v?VAR[s.v]:null,L=s.lvl-1;
@@ -117,7 +203,14 @@ const repTime=s=>Math.max(1.2,3-.4*(s.lvl-1));
 function repCost(s){const m=s.maxhp-s.hp;return m<=0.5?0:Math.max(5,Math.round(structCost(s.t,s.v)*.5*(m/s.maxhp)/5)*5)}
 function addSection(sx,sz,silent){
  const k=secKey(sx,sz);if(G.secs.has(k))return;
- const m=sectionMesh(sx,sz);land.add(m);G.secs.set(k,m);rebuildGrid();
+ const m=sectionMesh(sx,sz);land.add(m);G.secs.set(k,m);
+ /* the neighbours' outlines change (bitten edge cells come back), so rebuild them */
+ for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+  if(!a&&!b)continue;const nk=secKey(sx+a,sz+b),old=G.secs.get(nk);if(!old)continue;
+  const nm=sectionMesh(sx+a,sz+b);nm.position.y=old.position.y;land.remove(old);old.traverse(o=>{if(o.geometry)o.geometry.dispose()});land.add(nm);G.secs.set(nk,nm);
+  for(const r of RISE)if(r.m===old)r.m=nm;
+ }
+ rebuildGrid();
  if(!silent){m.position.y=-7;RISE.push({m,t:0})}
  if(!silent){puff(sx*SW,terrH(sx*SW,sz*SW)+.5,sz*SW,30,6,0xb89c6a,.5,.9,0,3);sfx('exp')}
  G.stageMax=Math.max(G.stageMax,stageOf(G.secs.size));
@@ -126,10 +219,16 @@ function rebuildGrid(){
  const pts=[];
  for(const k of G.secs.keys()){
   const [sx,sz]=k.split(',').map(Number),x0=sx*SW-SW/2,z0=sz*SW-SW/2;
-  const M=SEC*2,hh=CELL/2;
-  for(let i=0;i<=SEC;i++){const x=x0+i*CELL,z=z0+i*CELL;
-   for(let m=0;m<M;m++){const a=z0+m*hh,b=a+hh,c=x0+m*hh,d=c+hh;
-    pts.push(x,terrH(x,a)+.07,a,x,terrH(x,b)+.07,b,c,terrH(c,z)+.07,z,d,terrH(d,z)+.07,z)}}
+  const hh=CELL/2,seg=(xa,za,xb,zb)=>pts.push(xa,terrH(xa,za)+.07,za,xb,terrH(xb,zb)+.07,zb);
+  for(let j=sz*SEC-3;j<sz*SEC+3;j++)for(let i=sx*SEC-3;i<sx*SEC+3;i++){
+   if(!cellPresent(i,j))continue;const x=i*CELL,z=j*CELL;
+   for(let k=0;k<2;k++){
+    const a=k*hh;
+    seg(x+CELL,z+a,x+CELL,z+a+hh);seg(x+a,z+CELL,x+a+hh,z+CELL);
+    if(!cellPresent(i-1,j))seg(x,z+a,x,z+a+hh);
+    if(!cellPresent(i,j-1))seg(x+a,z,x+a+hh,z);
+   }
+  }
  }
  gridLines.geometry.dispose();gridLines.geometry=new THREE.BufferGeometry();gridLines.geometry.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
 }
@@ -204,7 +303,7 @@ function addStruct(t,v,i,j,lvl,free){
  return s;
 }
 function removeStruct(s,boom){
- s.alive=0;scene.remove(s.mesh);if(s.dome){s.dome.geometry.dispose();s.dome.material.dispose()}
+ s.alive=0;if(boom)startCollapse(s);else{scene.remove(s.mesh);if(s.dome){s.dome.geometry.dispose();s.dome.material.dispose()}}
  for(let a=0;a<s.w;a++)for(let b=0;b<s.w;b++)G.occ.delete((s.i+a)+','+(s.j+b));
  const k=G.S.indexOf(s);if(k>=0)G.S.splice(k,1);
  if(G.sel===s)G.sel=null;

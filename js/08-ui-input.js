@@ -124,7 +124,7 @@ function refreshPanels(){
  const sky=CAM.mode==='sky';
  $('bMode').innerHTML=sky?'BASE<br>MODE':'SKY<br>MODE';
  expandGroup.visible=!sky&&G.expand;
- if(sky){$('bottom').innerHTML=`<div class="hint pn chamf">${G.armed?'SKY STRIKE armed. Tap an enemy.':'Drag to turn all the way around. Lights show enemies. Turrets fire by themselves.'}</div>`;ghostOff();return}
+ if(sky){$('bottom').innerHTML=`<div class="hint pn chamf">${G.armed?'SKY STRIKE armed. Tap an enemy.':'Stick or WASD to walk. Drag to look around. Lights show enemies.'}</div>`;ghostOff();return}
  if(G.place){ghostBuild();ghostMove();renderPlace()}else if(G.sel)renderSel();else{ghostOff();renderBuild()}
 }
 /* ---------- actions ---------- */
@@ -193,6 +193,24 @@ function onTap(cx,cy){
  }
  const s=G.occ.get(Math.floor(g[0]/CELL)+','+Math.floor(g[1]/CELL));
  if(s)selectStruct(s);else if(G.sel){G.sel=null;refreshPanels()}
+}
+/* walking stick (touch) and WASD / arrows (keyboard) for the ground camera */
+{
+ const st=document.createElement('style');
+ st.textContent='#joy{position:fixed;left:18px;bottom:calc(112px + env(safe-area-inset-bottom));width:116px;height:116px;border-radius:50%;background:rgba(10,14,20,.38);border:1px solid rgba(200,210,225,.35);touch-action:none;z-index:6;display:none}#joy i{position:absolute;left:36px;top:36px;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e8edf4,#7d8794);box-shadow:0 2px 8px #0008}';
+ document.head.appendChild(st);
+ const j=document.createElement('div'),k=document.createElement('i');j.id='joy';j.appendChild(k);document.body.appendChild(j);
+ let pid=null,shown=false;
+ const set=(x,y)=>{const r=58,m=Math.hypot(x,y),s=m>r?r/m:1;x*=s;y*=s;k.style.transform='translate('+x+'px,'+y+'px)';CAM.mx=Math.abs(x)>8?x/r:0;CAM.mz=Math.abs(y)>8?-y/r:0};
+ const mv=e=>{const b=j.getBoundingClientRect();set(e.clientX-b.left-58,e.clientY-b.top-58)};
+ j.addEventListener('pointerdown',e=>{e.stopPropagation();pid=e.pointerId;try{j.setPointerCapture(pid)}catch(_){}mv(e)});
+ j.addEventListener('pointermove',e=>{if(e.pointerId===pid)mv(e)});
+ const up=e=>{if(e.pointerId!==pid)return;pid=null;set(0,0);CAM.mx=CAM.mz=0};
+ j.addEventListener('pointerup',up);j.addEventListener('pointercancel',up);
+ window.joyVis=v=>{if(v===shown)return;shown=v;j.style.display=v?'block':'none';if(!v){set(0,0);CAM.mx=CAM.mz=0}};
+ const kd={};
+ const kk=e=>{const d=e.type==='keydown',c=e.key.toLowerCase();if('wasd'.includes(c)&&c.length===1){kd[c]=d;CAM.mz=(kd.w?1:0)-(kd.s?1:0);CAM.mx=(kd.d?1:0)-(kd.a?1:0)}};
+ addEventListener('keydown',kk);addEventListener('keyup',kk);
 }
 const ptrs=new Map();let dn=null;
 canvas.addEventListener('pointerdown',e=>{

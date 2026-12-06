@@ -148,6 +148,11 @@ function slowTick(){
 const BEAR=['N','NE','E','SE','S','SW','W','NW'];
 const bearName=a=>BEAR[((Math.round(wrapA(a)/(Math.PI/4))%8)+8)%8];
 function dps(){let d=0;for(const s of G.S)if(ST[s.t].dmg>0&&s.st)d+=s.st.dmg*s.st.rate;return d}
+/* daily sortie: the director uses a seeded generator, so everyone gets the same map and the same attack pattern that day */
+let DAILY=false,DRNG=null;
+const dayNum=d=>{d=d||new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const dr=()=>DRNG?DRNG():Math.random(),drr=(a,b)=>a+dr()*(b-a),dri=(a,b)=>Math.floor(drr(a,b+1)),dpick=a=>a[Math.floor(dr()*a.length)];
 function spawnGroup(bmul,bear,force){
  const ratio=clamp(dps()/(12+G.t*.35),.85,1.35);
  let bud=(2.5+G.t/30)*ratio*(bmul||1);
@@ -155,12 +160,12 @@ function spawnGroup(bmul,bear,force){
  let list=force?force.slice():[];
  while(!force&&bud>=1&&list.length<10){
   const c=av.filter(a=>EN[a[0]].cost<=bud);if(!c.length)break;
-  let r=Math.random()*c.reduce((s,a)=>s+a[1],0),k=c[0][0];for(const a of c){r-=a[1];if(r<=0){k=a[0];break}}
+  let r=dr()*c.reduce((s,a)=>s+a[1],0),k=c[0][0];for(const a of c){r-=a[1];if(r<=0){k=a[0];break}}
   list.push(k);bud-=EN[k].cost;if(k==='drn')for(let n=0;n<3;n++)list.push(k);
  }
  if(!list.length)list.push('hel');
- const grp={alive:list.length,size:list.length,loss:G.losses},b=bear===undefined?rnd(0,TAU):bear;
- list.forEach((k,i)=>{const a=b+(i-list.length/2)*.07+rnd(-.03,.03),R=88+rnd(0,10);spawnEnemy(k,Math.sin(a)*R+G.cc.x,Math.cos(a)*R+G.cc.z,grp)});
+ const grp={alive:list.length,size:list.length,loss:G.losses},b=bear===undefined?drr(0,TAU):bear;
+ list.forEach((k,i)=>{const a=b+(i-list.length/2)*.07+drr(-.03,.03),R=88+drr(0,10);spawnEnemy(k,Math.sin(a)*R+G.cc.x,Math.cos(a)*R+G.cc.z,grp)});
  announce(list,b);
 }
 function announce(list,b){
@@ -181,20 +186,20 @@ function announce(list,b){
 function startEvent(){
  const t=G.t,pool=[['storm',3,60],['heavy',2.5,120],['meteor',3,90],['visitor',1.8,150],['stealth',2,180]].filter(e=>t>=e[2]&&e[0]!==G.evLast);
  if(!pool.length){G.evNext=20;return}
- let r=Math.random()*pool.reduce((s,e)=>s+e[1],0),id=pool[0][0];for(const e of pool){r-=e[1];if(r<=0){id=e[0];break}}
- G.evLast=id;G.evNext=clamp(80-t/12,45,80)*rnd(.85,1.2);
+ let r=dr()*pool.reduce((s,e)=>s+e[1],0),id=pool[0][0];for(const e of pool){r-=e[1];if(r<=0){id=e[0];break}}
+ G.evLast=id;G.evNext=clamp(80-t/12,45,80)*drr(.85,1.2);
  if(id==='storm'){G.storm=25;note('ELECTRONIC STORM: radar degraded','w');toast('ELECTRONIC STORM');radio('ev_storm',null,2);sfx('alarm')}
- else if(id==='heavy'){toast('HEAVY INVASION');radio('ev_heavy',null,2);note('HEAVY INVASION: multiple directions','d');const b=rnd(0,TAU),n=ri(2,3);for(let i=0;i<n;i++)spawnGroup(.8,b+i*TAU/n);sfx('alarm')}
+ else if(id==='heavy'){toast('HEAVY INVASION');radio('ev_heavy',null,2);note('HEAVY INVASION: multiple directions','d');const b=drr(0,TAU),n=dri(2,3);for(let i=0;i<n;i++)spawnGroup(.8,b+i*TAU/n);sfx('alarm')}
  else if(id==='meteor'){G.meteor=14;G.mT=0;toast('METEOR SHOWER');radio('ev_meteor',null,2);note('METEOR SHOWER: debris incoming','w');sfx('alarm')}
- else if(id==='visitor'){toast('UNKNOWN VISITOR');radio('ev_visitor',null,2);note('Unknown advanced vessel entering airspace','v');const a=rnd(0,TAU);spawnEnemy('spc',Math.sin(a)*90+G.cc.x,Math.cos(a)*90+G.cc.z,null,{visitor:true,hpm:1.4});sfx('alarm')}
- else{toast('STEALTH INVASION');radio('ev_stealth',null,2);note('STEALTH INVASION: cloaked contacts','w');spawnGroup(1,undefined,Array(ri(3,5)).fill('ste'));sfx('alarm')}
+ else if(id==='visitor'){toast('UNKNOWN VISITOR');radio('ev_visitor',null,2);note('Unknown advanced vessel entering airspace','v');const a=drr(0,TAU);spawnEnemy('spc',Math.sin(a)*90+G.cc.x,Math.cos(a)*90+G.cc.z,null,{visitor:true,hpm:1.4});sfx('alarm')}
+ else{toast('STEALTH INVASION');radio('ev_stealth',null,2);note('STEALTH INVASION: cloaked contacts','w');spawnGroup(1,undefined,Array(dri(3,5)).fill('ste'));sfx('alarm')}
 }
 function updMeteors(dt){
  if(G.meteor<=0)return;
  G.meteor-=dt;G.mT-=dt;
  if(G.mT<=0){
-  G.mT=rnd(.5,1.0);
-  const keys=[...G.secs.keys()],k=pick(keys).split(',').map(Number),x=k[0]*SW+rnd(-SW/2,SW/2),z=k[1]*SW+rnd(-SW/2,SW/2),T=1.3;
+  G.mT=drr(.5,1.0);
+  const keys=[...G.secs.keys()],k=dpick(keys).split(',').map(Number),x=k[0]*SW+drr(-SW/2,SW/2),z=k[1]*SW+drr(-SW/2,SW/2),T=1.3;
   shoot({kind:'bomb',team:1,x:x-14,y:T*28,z:z-8,vx:14/T,vy:-28,vz:8/T,grav:0,life:3,dmg:42,splash:1.7,col:0xff9a4d,mark:1,tx:x,tz:z});
  }
  if(G.meteor<=0){G.credits+=60;G.earned+=60;note('Meteor shower ended. Salvage +60','g')}
@@ -204,10 +209,10 @@ function director(dt){
  G.t+=dt;G.noRep+=dt;G.noLoss+=dt;G.bestStreak=Math.max(G.bestStreak,G.noLoss);
  if(Math.floor(G.t/60)>G.minute){G.minute++;addScore(100*G.minute);toast('Survived '+G.minute+' min +'+100*G.minute)}
  G.next-=dt;
- if(G.next<=0){G.next=clamp(14-G.t/50,7,14)*rnd(.85,1.15);if(G.E.length<[16,22,28][QL])spawnGroup()}
+ if(G.next<=0){G.next=clamp(14-G.t/50,7,14)*drr(.85,1.15);if(G.E.length<[16,22,28][QL])spawnGroup()}
  G.evNext-=dt;if(G.evNext<=0&&G.t>60)startEvent();
  if(G.storm>0){G.storm-=dt;if(G.storm<=0)note('Radar restored','g')}
- if(G.t>=G.bossNext&&!G.boss){G.boss=1;G.bossNext=1e9;note('WARNING: Colossal vessel detected!','d');toast('COLOSSAL VESSEL');sfx('alarm');const a=rnd(0,TAU);spawnEnemy('bos',Math.sin(a)*100+G.cc.x,Math.cos(a)*100+G.cc.z,null)}
+ if(G.t>=G.bossNext&&!G.boss){G.boss=1;G.bossNext=1e9;note('WARNING: Colossal vessel detected!','d');toast('COLOSSAL VESSEL');sfx('alarm');const a=drr(0,TAU);spawnEnemy('bos',Math.sin(a)*100+G.cc.x,Math.cos(a)*100+G.cc.z,null)}
  updMeteors(dt);
  if(G.t>=G.adNext){
   G.adNext+=60;const d=G.dealt,tot=d.k+d.m+d.e,nm={k:'kinetic',m:'missile',e:'energy'};
@@ -296,7 +301,7 @@ function step(dt){
  }
  gridLines.visible=!!G.place&&G.mode==='play'&&CAM.mode==='base';
  updProj(dt);updWrecks(dt);updRings(dt);updRise(dt);lampPass();lightPass(dt);
- updParticles(dt);updBeams(dt);
+ updParticles(dt);updBeams(dt);updFx(dt);
  if(G.mode==='play'||G.mode==='home'){
   const bl=G.cc;if(bl&&bl.mesh)bl.mesh.rotation.y=0;
  }
