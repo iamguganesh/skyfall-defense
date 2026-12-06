@@ -124,18 +124,20 @@ function addFire(x,y,z,t,big){FIRES.push({x,y,z,t,big:big||1})}
 function startCollapse(s){
  const g=s.mesh,big=s.w===2?1.7:1;
  if(s.dome){g.remove(s.dome);s.dome.geometry.dispose();s.dome.material.dispose()}
- COLL.push({g,x:s.x,y:s.y,z:s.z,t:0,T:.95+.25*big,tx:(Math.random()<.5?-1:1)*rnd(.12,.3),tz:(Math.random()<.5?-1:1)*rnd(.12,.3),pt:0,big});
+ COLL.push({g,sb:0,x:s.x,y:s.y,z:s.z,t:0,T:.95+.25*big,tx:(Math.random()<.5?-1:1)*rnd(.12,.3),tz:(Math.random()<.5?-1:1)*rnd(.12,.3),pt:0,big});
  debris(s.x,s.y+.5,s.z,12*big,6.5,.17*big,4);debris(s.x,s.y+.8,s.z,4*big,3,.1,7,0);
  ringFx(s.x,s.y+.12,s.z,3.4*big,0xffb070,.5,true);ringFx(s.x,s.y+.2,s.z,5.2*big,0x8a8070,.8,true);
  flashLight(s.x,s.y+1,s.z,0xff9040,2.4*big);
+ fireball(s.x,s.y+.8,s.z,4.2*big,.55);fireball(s.x+rnd(-.4,.4),s.y+1.4,s.z+rnd(-.4,.4),2.6*big,.7);smokeBall(s.x,s.y+1,s.z,3.2*big,3);
 }
 function updCollapse(dt){
  for(let i=COLL.length-1;i>=0;i--){
   const c=COLL[i];c.t+=dt;const k=Math.min(1,c.t/c.T),e=k*k,g=c.g;
   g.position.set(c.x+Math.sin(c.t*70)*.05*(1-k),c.y-e*.95*c.big,c.z+Math.cos(c.t*63)*.05*(1-k));
   g.rotation.x=c.tx*e;g.rotation.z=c.tz*e;g.scale.y=1-e*.62;
+  c.sb-=dt;if(c.sb<=0&&QL>0){c.sb=rnd(.18,.34);const bx=c.x+rnd(-.7,.7)*c.big,bz=c.z+rnd(-.7,.7)*c.big;fireball(bx,c.y+rnd(.3,1.2),bz,rnd(1.4,2.4)*c.big,.4);if(Math.random()<.35)sfx('boom');debris(bx,c.y+.8,bz,2,4,.1,5)}
   c.pt-=dt;if(c.pt<=0){c.pt=.05;puff(c.x+rnd(-.6,.6)*c.big,c.y+.1,c.z+rnd(-.6,.6)*c.big,2,1.8,0x7a7468,1.2*c.big,1.1,-.5);if(Math.random()<.4)puff(c.x+rnd(-.4,.4),c.y+.6,c.z+rnd(-.4,.4),2,3,0xffd9a0,.2,.4,9)}
-  if(k>=1){scene.remove(g);COLL.splice(i,1);addFire(c.x,c.y,c.z,5.5,c.big);addScorch(c.x,c.z,2.1*c.big);puff(c.x,c.y+.4,c.z,10,3,0x5a5550,1.8,1.5,-.8)}
+  if(k>=1){scene.remove(g);COLL.splice(i,1);addFire(c.x,c.y,c.z,5.5,c.big);for(let k=0;k<3;k++)smokeBall(c.x+rnd(-.5,.5),c.y+.6+k*.5,c.z+rnd(-.5,.5),2.6+k*.8,2.8+k*.6);addScorch(c.x,c.z,2.1*c.big);puff(c.x,c.y+.4,c.z,10,3,0x5a5550,1.8,1.5,-.8)}
  }
 }
 function updFx(dt){
@@ -154,7 +156,7 @@ function updFx(dt){
   _dm.compose(_dp,_dq,_ds);debMesh.setMatrixAt(i,_dm);
  }
  debMesh.instanceMatrix.needsUpdate=true;
- updCollapse(dt);
+ updCollapse(dt);updFireballs(dt);
  for(const m of SCORCH){if(m.l<=0)continue;m.l-=dt;if(m.l<=0){m.m.visible=false;continue}m.m.material.opacity=.8*Math.min(1,m.l/12)}
  for(let i=FIRES.length-1;i>=0;i--){
   const f=FIRES[i];f.t-=dt;if(f.t<=0){FIRES.splice(i,1);continue}
@@ -172,6 +174,34 @@ function updFx(dt){
   if(low){puff(s.x+rnd(-.3,.3),s.y+.6,s.z+rnd(-.3,.3),1,.6,0xff7a2a,.55,.45,-3);if(Math.random()<.4)puff(s.x,s.y+.9,s.z,2,2.5,0xffd9a0,.18,.3,9)}
  }
  for(const e of G.E){if(e.hp<e.maxhp*.4&&Math.random()<dt*9){puff(e.x,e.y,e.z,1,.4,0x2a2a30,.9,1.1,-.5);if(e.hp<e.maxhp*.2&&Math.random()<.5)puff(e.x,e.y,e.z,1,.5,0xff7a2a,.6,.4,-2)}}
+}
+
+/* ---------- fireballs and billowing smoke (pooled sprites) ---------- */
+const fbTex=(()=>{try{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,2,64,64,64);g.addColorStop(0,'rgba(255,250,225,1)');g.addColorStop(.22,'rgba(255,190,80,.95)');g.addColorStop(.5,'rgba(230,80,25,.55)');g.addColorStop(1,'rgba(120,20,5,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)}catch(e){return null}})();
+const smTex=(()=>{try{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+ for(let i=0;i<7;i++){const px=64+(hash(i*3.1)-.5)*44,py=64+(hash(i*5.3)-.5)*44,r=26+hash(i*7.7)*20,g=x.createRadialGradient(px,py,2,px,py,r);g.addColorStop(0,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128)}
+ return new THREE.CanvasTexture(c)}catch(e){return null}})();
+const FBS=[],SMS=[];
+function fxSprite(arr,max,add){
+ for(const q of arr)if(q.l<=0)return q;
+ if(arr.length>=max)return null;
+ const m=new THREE.Sprite(new THREE.SpriteMaterial({map:add?fbTex:smTex,transparent:true,depthWrite:false,fog:!add,blending:add?THREE.AdditiveBlending:THREE.NormalBlending}));
+ m.visible=false;scene.add(m);const q={m,l:0};arr.push(q);return q;
+}
+function fireball(x,y,z,size,life){
+ const q=fxSprite(FBS,14,true);if(!q)return;
+ q.m.position.set(x,y,z);q.l=q.ml=life||.5;q.s=size;q.m.visible=true;
+}
+function smokeBall(x,y,z,size,life){
+ if(QL===0&&Math.random()<.5)return;
+ const q=fxSprite(SMS,22,false);if(!q)return;
+ q.m.position.set(x,y,z);q.l=q.ml=life||2.6;q.s=size;q.vy=.9+Math.random()*.7;q.m.material.rotation=Math.random()*6;q.m.visible=true;
+}
+function updFireballs(dt){
+ for(const q of FBS){if(q.l<=0)continue;q.l-=dt;if(q.l<=0){q.m.visible=false;continue}
+  const f=1-q.l/q.ml;q.m.scale.setScalar(q.s*(.35+f*.95));q.m.material.opacity=Math.pow(1-f,1.4);q.m.material.color.setRGB(1,1-f*.35,1-f*.6)}
+ for(const q of SMS){if(q.l<=0)continue;q.l-=dt;if(q.l<=0){q.m.visible=false;continue}
+  const f=1-q.l/q.ml;q.m.position.y+=q.vy*dt*(1-f*.5);q.m.scale.setScalar(q.s*(.5+f*1.3));q.m.material.opacity=Math.min(1,f*6)*(1-f)*.55;const d=.1+.1*(1-f);q.m.material.color.setRGB(d,d,d*1.05)}
 }
 /* land sections rise from below when bought */
 const RISE=[];

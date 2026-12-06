@@ -106,9 +106,14 @@ const RADIO={
  boss_down:['Colossus destroyed! Do not relax, more are coming!','The big one is down! Rebuild, they will be back harder!'],
  clear:['Sky is clear... for now. Rebuild, upgrade, they are coming back!','Scope is clear. Use the quiet, fix everything, fast!'],
  land:['{k} secured! Dig in, build it up, quick!','New ground, {k}! Fortify it, move!'],
+
+ cv_go:['Supply convoy rolling! Keep the road clear, they will go for it!','Convoy on the road! Cover it, move, move!','Trucks are moving! Protect the convoy!'],
+ cv_ok:['Convoy delivered, {k} credits! Spend it fast!','Supplies in! {k} credits, build now!','Convoy home safe, {k} credits! Good work!'],
+ cv_hit:['Convoy is hit, it is burning! Cover it, now!','Convoy taking fire! Protect that truck!'],
+ cv_lost:['Convoy lost! We lost the supplies!','Truck is down! Convoy destroyed, damn it!'],
  lost:['Core breached! Mayday, mayday! We are going down!','The core is gone! All stations, we have lost the base!','They broke through! It is over, base lost, base lost!','Core destroyed! No, no, no... we have lost everything!']
 };
-const RADCD={kill:7000,streak:3000,hurt:4500,core_hit:9000,core_crit:9000,clear:20000,big_kill:5000,fixed:3500};
+const RADCD={cv_hit:6000,cv_go:5000,cv_ok:3000,kill:7000,streak:3000,hurt:4500,core_hit:9000,core_crit:9000,clear:20000,big_kill:5000,fixed:3500};
 let cmT=0,radPrio=0,radBox=null,radTxt=null,radHide=0,radVoice=null;const radLast={},radKT={};
 function radUI(){
  if(radBox)return;
@@ -218,6 +223,7 @@ function faceThreat(){
 }
 function camTarget(){
  const cc=G.cc?G.cc:{x:0,z:0};
+ if(CAM.mode==='man'){const s=G.man;if(s){CAM.tp.set(s.x,s.y+.3,s.z);_eu.set(CAM.pitch,CAM.yaw,0);CAM.tq.setFromEuler(_eu)}return}
  if(CAM.mode==='sky'){
   const c=skyCell(),gy=terrH(c[0],c[1])+.85;CAM.gy=CAM.gy==null?gy:CAM.gy+(gy-CAM.gy)*.25;CAM.tp.set(c[0],CAM.gy+((CAM.mx||CAM.mz)?Math.sin(CAM.bob||0)*.018:0),c[1]);_eu.set(CAM.pitch,CAM.yaw,0);CAM.tq.setFromEuler(_eu);return;
  }
@@ -227,8 +233,8 @@ function camTarget(){
  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
  for(const k of G.secs.keys()){const [a,b]=k.split(',').map(Number);x0=Math.min(x0,a);x1=Math.max(x1,a);z0=Math.min(z0,b);z1=Math.max(z1,b)}
  const w=(x1-x0+1)*SW+(G.expand?SW*1.6:1.2),h=(z1-z0+1)*SW+(G.expand?SW*1.6:1.2),cx=(x0+x1)/2*SW,cz=(z0+z1)/2*SW;
- const vf=camera.fov*Math.PI/180,hf=2*Math.atan(Math.tan(vf/2)*camera.aspect),pit=1.1;
- const dist=Math.max(w/2/Math.tan(hf/2),h*.62/Math.tan(vf/2))+3;
+ const vf=camera.fov*Math.PI/180,hf=2*Math.atan(Math.tan(vf/2)*camera.aspect),pit=.98;
+ const dist=(Math.max(w/2/Math.tan(hf/2),h*.62/Math.tan(vf/2))+3)*1.5+4;
  CAM.tp.set(cx,Math.sin(pit)*dist,cz+Math.cos(pit)*dist+dist*.05);
  lookQ(CAM.tp,_v.set(cx,0,cz+dist*(innerHeight/innerWidth>1.5?.1:.04)),CAM.tq);
 }
@@ -244,9 +250,9 @@ function updCam(dt){
  if(CAM.mode==='sky'&&G.mode==='play'&&!G.paused)walk(dt);
  if(window.joyVis)joyVis(CAM.mode==='sky'&&G.mode==='play');
  if(CAM.mode==='sky'&&!CAM.drag&&Math.abs(CAM.yv)>.002){CAM.yaw+=CAM.yv*dt;CAM.yv*=Math.max(0,1-3.5*dt)}
- const tf=CAM.mode==='sky'?(camera.aspect<.8?80:64):(camera.aspect<.8?64:52);
+ const tf=CAM.mode==='man'?(camera.aspect<.8?70:56):CAM.mode==='sky'?(camera.aspect<.8?80:64):(camera.aspect<.8?64:52);
  if(Math.abs(camera.fov-tf)>.05){camera.fov+=(tf-camera.fov)*Math.min(1,dt*12);camera.updateProjectionMatrix();setK()}
- camTarget();
+ if(window.manUpd)manUpd(dt);camTarget();
  if(CAM.t<1){CAM.t=Math.min(1,CAM.t+dt/.22);const k=1-Math.pow(1-CAM.t,3);camera.position.lerpVectors(CAM.fp,CAM.tp,k);camera.quaternion.slerpQuaternions(CAM.fq,CAM.tq,k)}
  else{camera.position.copy(CAM.tp);camera.quaternion.copy(CAM.tq)}
  if(G.shake>.002){const s=G.shake*.5;camera.position.x+=rnd(-s,s);camera.position.y+=rnd(-s,s);camera.position.z+=rnd(-s,s);G.shake*=Math.max(0,1-5*dt)}else G.shake=0;
@@ -261,7 +267,7 @@ function clearWorld(){
 }
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function newRun(demo){
- clearWorld();const dly=DAILY&&!demo;TSEED=dly?(dayNum()*7%997)+1:(Math.random()*997|0)+1;DRNG=dly?mulberry(dayNum()):null;
+ clearWorld();const dly=DAILY&&!demo;TSEED=dly?(dayNum()*7%997)+1:(Math.random()*997|0)+1;DRNG=dly?mulberry(dayNum()):null;cvReset();
  Object.assign(G,{t:0,score:0,kills:0,earned:0,losses:0,dome:0,boss:0,storm:0,meteor:0,mT:0,pf:1,gen:6,use:0,radR:38,radAcc:0,radLv:0,dealt:{k:0,m:0,e:0},adapt:{k:0,m:0,e:0},ab:{dome:0,emp:0,strike:0,fix:0},armed:false,
   evLast:'',evNext:70,next:demo?2:6,bossNext:330,minute:0,adNext:150,chP:{},chDone:{},noRep:0,noLoss:0,bestStreak:0,strong:{hp:0,n:'None'},newBP:[],stageMax:1,bossKills:0,rpGain:0,sel:null,place:null,tab:0,expand:false,paused:false,demo,daily:dly});
  const un=CH.filter(c=>!SV.chal[c.id]),dn=CH.filter(c=>SV.chal[c.id]);G.ch=shuffle(un).concat(shuffle(dn)).slice(0,3).map(c=>c.id);
@@ -322,8 +328,8 @@ function drawRadar(ts){
  for(const f of[.33,.66,1]){rx.beginPath();rx.arc(C,C,92*f,0,TAU);rx.stroke()}
  rx.beginPath();rx.moveTo(C,12);rx.lineTo(C,196);rx.moveTo(12,C);rx.lineTo(196,C);rx.stroke();
  const sw=ts/700%TAU;rx.fillStyle='rgba(61,226,255,.16)';rx.beginPath();rx.moveTo(C,C);rx.arc(C,C,92,sw-.5,sw);rx.fill();
- const yaw=CAM.mode==='sky'?CAM.yaw:0,cy=Math.cos(yaw),sy=Math.sin(yaw);
- if(CAM.mode==='sky'){const hf=Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect);rx.fillStyle='rgba(255,181,61,.16)';rx.beginPath();rx.moveTo(C,C);rx.arc(C,C,92,-Math.PI/2-hf,-Math.PI/2+hf);rx.fill()}
+ const yaw=CAM.mode==='sky'||CAM.mode==='man'?CAM.yaw:0,cy=Math.cos(yaw),sy=Math.sin(yaw);
+ if(CAM.mode==='sky'||CAM.mode==='man'){const hf=Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect);rx.fillStyle='rgba(255,181,61,.16)';rx.beginPath();rx.moveTo(C,C);rx.arc(C,C,92,-Math.PI/2-hf,-Math.PI/2+hf);rx.fill()}
  rx.fillStyle='#5dff9a';rx.fillRect(C-4,C-4,8,8);
  const cc=G.cc;if(!cc)return;
  for(const e of G.E){
@@ -337,6 +343,7 @@ function drawRadar(ts){
   else if(tier===2){rx.fillStyle=e.def.pf===1||e.def.pf===3?'#ff6a4d':e.def.r>2.4?'#ffb53d':'#7f9bff';rx.fillRect(px-3.5,py-3.5,7,7)}
   else{rx.fillStyle=BCOL[e.k];blip(px,py,e.k,5)}
  }
+ if(CV&&CV.alive){let dx=CV.x-cc.x,dz=CV.z-cc.z,d=Math.hypot(dx,dz)||1;if(d>R){dx*=R/d;dz*=R/d}const sx=dx*cy-dz*sy,sy2=-dx*sy-dz*cy,px=C+sx*sc,py=C-sy2*sc;rx.fillStyle='#ffb53d';rx.fillRect(px-5,py-5,10,10);rx.strokeStyle='#fff';rx.lineWidth=1.5;rx.strokeRect(px-5,py-5,10,10)}
 }
 /* ---------- main loop with adaptive quality ---------- */
 let last=0,hudT=0,fa=0,fn=0;

@@ -69,7 +69,7 @@ function renderChalMini(){
  el.innerHTML='<div class="sec">ACTIVE CHALLENGES</div>'+G.ch.map(id=>{const c=CH.find(x=>x.id===id),p=Math.min(c.g,Math.floor(G.chP[c.k]||0)),d=G.chDone[id];return`<div class="li" style="margin-bottom:4px;padding:6px 10px"><div class="t"><b class="${d?'done':''}">${c.n}${d?' ✓':''}</b><span>${c.d} (${p}/${c.g})</span></div></div>`}).join('');
 }
 /* ---------- bottom panel ---------- */
-const TABS=['ATTACK','DEFENSE','SUPPORT','UPGRADE','LAND'];
+const TABS=['ATTACK','DEFENSE','SUPPORT','UPGRADE','LAND','CONVOY'];
 function cardHTML(t,v,locked){
  const b=ST[t],r=v?VAR[v].r:0,cost=structCost(t,v);
  return`<button class="card${locked?' no':''}" data-a="${locked?'lock':'build'}" data-t="${t}" data-v="${v||''}" ${locked?'':`data-cost="${cost}"`} style="--rc:${RCOL[r]}">${ic(t)}<div style="min-height:26px">${v?VAR[v].n:b.n}</div>${locked?'<div class="c" style="color:var(--dim)">LOCKED</div>':`<div class="c">${cost}</div>`}<div class="r">${RAR[r].toUpperCase()}</div></button>`;
@@ -88,6 +88,10 @@ function renderBuild(){
   const L=G.S.filter(s=>s.t!=='cc').sort((a,b)=>a.t<b.t?-1:1);
   if(!L.length)h+='<div class="hint pn chamf" style="width:100%">Build something first.</div>';
   for(const s of L)h+=`<button class="card" data-a="pick" data-id="${G.S.indexOf(s)}" style="--rc:${rcol(s)}">${ic(s.t)}<div style="min-height:26px">${sname(s)}</div><div class="c">${s.lvl>=5?'MAX':upCost(s)}</div><div class="r">LV ${s.lvl}</div></button>`;
+  h+='</div>';
+ }else if(G.tab===5){
+  h+=`<div class="pn chamf" style="padding:6px 9px;font-size:13px;min-width:150px">Supply convoy<br><span style="color:var(--am)">Pays ${cvPay()}</span> per delivery<br>Hull ${cvHP()}${CVS.lv.g?' · Dmg '+cvDmg():''}<br><span style="color:var(--dim)">Delivered ${CVS.done} · Lost ${CVS.lost}</span></div><div class="cards">`;
+  for(const k in CVU){const u=CVU[k],lv=CVS.lv[k];h+=`<button class="card" data-a="cvup" data-k="${k}" style="--rc:#ffb53d"><div style="min-height:26px">${u.n} L${lv}</div>${lv>=5?'<div class="c">MAX</div>':`<div class="c">${u.c[lv]}</div>`}<div style="font-size:10px;color:var(--dim);max-width:92px">${u.d}</div></button>`}
   h+='</div>';
  }else{
   const full=G.secs.size>=16,c=expandCost();
@@ -116,11 +120,12 @@ function renderSel(){
  $('bottom').innerHTML=`<div id="sel" class="pn chamf"><h3><span style="color:${rcol(s)}">${sname(s)} <small style="color:var(--dim)">${s.v?RAR[VAR[s.v].r].toUpperCase():''}</small></span><button data-a="close" style="color:var(--dim);font-size:18px;padding:0 4px">✕</button></h3>
  <div class="bar" style="height:11px;margin-top:5px"><i id="selHP" style="width:${s.hp/s.maxhp*100}%"></i></div><div style="font-size:12px;color:var(--dim);margin-top:2px">HEALTH <span id="selHPt">${Math.ceil(s.hp)}/${Math.ceil(s.maxhp)}</span> · LV ${s.lvl} ${TIERN[s.lvl]}${s.lvl>=5?' MAX':''}</div>
  <div class="g">${g.map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join('')}</div>
- <div class="row">${att?`<button class="btn" data-a="pri">TARGET: ${pr}</button>`:''}<button class="btn a" data-a="rep">REPAIR ${rc||''}</button>${isc?'':`<button class="btn p" data-a="up">${s.lvl>=5?'MAX':'UPGRADE '+upCost(s)}</button>`}</div>
+ <div class="row">${att&&s.t!=='snt'?`<button class="btn" data-a="pri">TARGET: ${pr}</button>`:att?`<button class="btn" data-a="pri">${pr.slice(0,4)}</button><button class="btn a" data-a="smode">MODE: AUTO → MANUAL</button>`:''}<button class="btn a" data-a="rep">REPAIR ${rc||''}</button>${isc?'':`<button class="btn p" data-a="up">${s.lvl>=5?'MAX':'UPGRADE '+upCost(s)}</button>`}</div>
  ${isc?'':`<div class="row"><button class="btn x" data-a="sell" style="padding:6px">SELL +${Math.round(structCost(s.t,s.v)*.6)}</button></div>`}</div>`;updHUD();
 }
 function refreshPanels(){
  if(G.mode!=='play')return;
+ if(CAM.mode==='man'){$('bMode').innerHTML='EXIT<br>MANUAL';$('bottom').innerHTML='<div class="hint pn chamf">MANUAL: drag to aim, hold FIRE. The crosshair turns red when a target is locked.</div>';ghostOff();return}
  const sky=CAM.mode==='sky';
  $('bMode').innerHTML=sky?'BASE<br>MODE':'SKY<br>MODE';
  expandGroup.visible=!sky&&G.expand;
@@ -212,6 +217,55 @@ function onTap(cx,cy){
  const kk=e=>{const d=e.type==='keydown',c=e.key.toLowerCase();if('wasd'.includes(c)&&c.length===1){kd[c]=d;CAM.mz=(kd.w?1:0)-(kd.s?1:0);CAM.mx=(kd.d?1:0)-(kd.a?1:0)}};
  addEventListener('keydown',kk);addEventListener('keyup',kk);
 }
+/* ---------- manual launcher: take control of a Sentinel, camera drops to ground level looking up ---------- */
+const _mv=new THREE.Vector3();
+let manHeld=false,manKey=false,manCd=0,manLock=null,manHud=null;
+{
+ const st=document.createElement('style');
+ st.textContent='#manHud{position:fixed;left:0;top:0;right:0;bottom:0;z-index:7;display:none;pointer-events:none}#manHud .xh{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border:2px solid rgba(255,255,255,.75);border-radius:50%;transition:transform .08s,border-color .08s}#manHud .xh:before,#manHud .xh:after{content:"";position:absolute;background:rgba(255,255,255,.85)}#manHud .xh:before{left:50%;top:-10px;width:2px;height:84px;margin-left:-1px}#manHud .xh:after{top:50%;left:-10px;height:2px;width:84px;margin-top:-1px}#manHud.lock .xh{border-color:#ff4d3a;transform:scale(.72)}#manHud.lock .xh:before,#manHud.lock .xh:after{background:#ff4d3a}#mFire{position:absolute;right:18px;bottom:calc(120px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;pointer-events:auto;touch-action:none;font-family:var(--d);font-weight:700;letter-spacing:2px;font-size:18px;color:#fff;border:2px solid #ff9a5a;background:rgba(120,30,10,.6)}#mExit{position:absolute;left:14px;top:calc(124px + env(safe-area-inset-top));pointer-events:auto;padding:8px 14px;font-family:var(--d);font-weight:700;background:rgba(10,14,20,.75);color:#fff;border:1px solid #8a94a4}#mInfo{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);font-family:var(--d);font-size:12px;letter-spacing:2px;color:#ffd9a0;text-shadow:0 1px 3px #000;white-space:nowrap}';
+ document.head.appendChild(st);
+ manHud=document.createElement('div');manHud.id='manHud';manHud.innerHTML='<div class="xh"></div><button id="mExit">EXIT</button><div id="mInfo">MANUAL · DRAG TO AIM · HOLD FIRE</div><button id="mFire">FIRE</button>';document.body.appendChild(manHud);
+ const f=manHud.querySelector('#mFire');
+ f.addEventListener('pointerdown',e=>{e.stopPropagation();manHeld=true;try{f.setPointerCapture(e.pointerId)}catch(_){}});
+ const up=()=>{manHeld=false};f.addEventListener('pointerup',up);f.addEventListener('pointercancel',up);
+ manHud.querySelector('#mExit').addEventListener('click',()=>exitManual());
+ addEventListener('keydown',e=>{if(!G.man)return;if(e.code==='Space'){manKey=true;e.preventDefault()}else if(e.key==='Escape'||e.key==='q')exitManual()});
+ addEventListener('keyup',e=>{if(e.code==='Space')manKey=false});
+}
+function enterManual(s){
+ if(!s||!s.alive||G.mode!=='play')return;
+ G.man=s;s.mm=1;s.mesh.visible=false;s.tg=null;s.tgs=[];G.place=null;G.sel=null;
+ let best=null,bd=1e9;for(const e of G.E){const d=(e.x-s.x)**2+(e.z-s.z)**2;if(d<bd){bd=d;best=e}}
+ setCam('man');
+ CAM.yaw=best?Math.atan2(-(best.x-s.x),-(best.z-s.z)):CAM.yaw;CAM.pitch=best?clamp(Math.atan2(best.y-s.y,Math.sqrt(bd)),.3,1.1):.7;
+ manHud.style.display='block';manCd=.2;toast('MANUAL CONTROL');
+}
+function exitManual(silent){
+ const s=G.man;if(s){s.mm=0;if(s.mesh)s.mesh.visible=true}
+ G.man=null;manHeld=false;manKey=false;manLock=null;if(manHud)manHud.style.display='none';
+ if(!silent&&G.mode==='play'){if(s&&s.alive)G.sel=s;setCam('base')}
+}
+window.manReset=()=>{G.man=null;manHeld=false;manKey=false;if(manHud)manHud.style.display='none'};
+window.manUpd=dt=>{
+ const s=G.man;if(!s)return;
+ if(!s.alive||G.mode!=='play'){exitManual(true);return}
+ manCd-=dt;camera.getWorldDirection(_mv);
+ let best=null,ba=.2;
+ for(const e of G.E){
+  if(e.cloak&&!e.vis)continue;
+  const dx=e.x-camera.position.x,dy=e.y-camera.position.y,dz=e.z-camera.position.z,d=Math.hypot(dx,dy,dz);
+  if(d>s.st.rng+14||d<3)continue;
+  const a=Math.acos(Math.min(1,(dx*_mv.x+dy*_mv.y+dz*_mv.z)/d));if(a<ba){ba=a;best=e}
+ }
+ manLock=best;manHud.classList.toggle('lock',!!best);
+ const rdy=manCd<=0;manHud.querySelector('#mFire').style.opacity=rdy?1:.55;
+ if((manHeld||manKey)&&rdy&&!G.paused){
+  manCd=.55*(s.hp<s.maxhp*.3?1.5:1)/(1+s.bF);
+  const sn=_mv,x=s.x+sn.x*.9,y=s.y+1.3+sn.y*.9,z=s.z+sn.z*.9,sp=best?22:30;
+  shoot({kind:'mis',x,y,z,vx:sn.x*sp,vy:sn.y*sp,vz:sn.z*sp,sp,life:6,dmg:s.st.dmg*1.3,dt:'m',src:s,home:best,splash:3.4,col:0xff8a5a});
+  puff(x,y,z,5,3,0xffaa77,.8,.3);puff(x,y-.3,z,4,2,0x888890,1.1,.7,-.5);sfx('mis');flashLight(x,y,z,0xffd9a0,1);G.shake=Math.max(G.shake,.05);CAM.pitch=Math.min(1.5,CAM.pitch+.012);
+ }
+};
 const ptrs=new Map();let dn=null;
 canvas.addEventListener('pointerdown',e=>{
  audioInit();try{canvas.setPointerCapture(e.pointerId)}catch(_){}
@@ -221,7 +275,7 @@ canvas.addEventListener('pointermove',e=>{
  const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
  if(dn)dn.m+=Math.abs(dx)+Math.abs(dy);
  if(G.mode==='play'&&!G.paused){
-  if(CAM.mode==='sky'){CAM.yaw-=dx*.0055;CAM.yv=CAM.yv*.5-dx*.0055*30;CAM.pitch=clamp(CAM.pitch+dy*.004,-.12,1.52)}
+  if(CAM.mode==='sky'||CAM.mode==='man'){CAM.yaw-=dx*.0055;CAM.yv=CAM.yv*.5-dx*.0055*30;CAM.pitch=clamp(CAM.pitch+dy*.004,-.12,1.52)}
   else if(G.place&&dn&&dn.m>10)setGhostFromPoint(e.clientX,e.clientY);
  }
 });
@@ -234,6 +288,7 @@ canvas.addEventListener('pointerup',pend);canvas.addEventListener('pointercancel
 $('bottom').addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b||G.mode!=='play')return;sfx('ui');const a=b.dataset.a;
  if(a==='tab'){G.tab=+b.dataset.i;G.expand=G.tab===4;expandGroup.visible=G.expand&&CAM.mode==='base';renderBuild();return}
+ if(a==='cvup'){buyCv(b.dataset.k);renderBuild();return}
  if(a==='lock'){toast('Locked. Unlock it in RESEARCH on the home screen.');return}
  if(a==='build'){G.place={t:b.dataset.t,v:b.dataset.v||null,i:0,j:0,ok:false};const f=findFree(-1,-1,ST[b.dataset.t].w);if(!f){G.place=null;toast('No free space. Expand your land.');return}
   G.place.i=f[0];G.place.j=f[1];G.sel=null;G.expand=false;refreshPanels();return}
@@ -242,6 +297,7 @@ $('bottom').addEventListener('click',e=>{
  if(a==='pick'){selectStruct(G.S[+b.dataset.id]);return}
  if(a==='close'){G.sel=null;refreshPanels();return}
  const s=G.sel;if(!s)return;
+ if(a==='smode'){enterManual(G.sel);return}
  if(a==='pri'){s.pri=(s.pri+1)%3;renderSel()}
  else if(a==='up'){
   const c=upCost(s);if(s.lvl>=5||c>G.credits){sfx('bad');return}
@@ -253,7 +309,7 @@ $('bottom').addEventListener('click',e=>{
  else if(a==='sell'){G.credits+=Math.round(structCost(s.t,s.v)*.6);removeStruct(s,false);G.sel=null;puff(s.x,.5,s.z,12,3,AM,.5,.5);slowTick();refreshPanels()}
 });
 $('ability').addEventListener('click',e=>{const b=e.target.closest('[data-ab]');if(b){audioInit();useAbility(b.dataset.ab)}});
-$('bMode').addEventListener('click',()=>{if(G.mode!=='play')return;sfx('ui');setCam(CAM.mode==='sky'?'base':'sky')});
+$('bMode').addEventListener('click',()=>{if(G.mode!=='play')return;sfx('ui');if(CAM.mode==='man'){exitManual();return}setCam(CAM.mode==='sky'?'base':'sky')});
 $('bPause').addEventListener('click',()=>{if(G.mode!=='play')return;G.paused=true;$('pSnd').textContent='SOUND: '+(SV.snd?'ON':'OFF');renderChalMini();show('pause',1)});
 $('bHelp').addEventListener('click',()=>{if(G.mode!=='play')return;G.paused=true;helpFromGame=true;openModal('how')});
 $('pRes').addEventListener('click',()=>{G.paused=false;show('pause',0)});

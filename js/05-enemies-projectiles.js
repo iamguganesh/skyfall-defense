@@ -2,6 +2,7 @@
 /* ---------- damage ---------- */
 function dmgStruct(s,d,x,y,z){
  if(G.demo||!s.alive||G.mode!=='play')return;
+ if(s.t==='cvy'){dmgConvoy(s,d,x,y,z);return}
  if(G.dome>0){puff(s.x,2,s.z,3,3,CY,.5,.3);return}
  for(const h of G.S){
   if(h.t!=='shd'||h.down)continue;
@@ -24,7 +25,7 @@ const shMat=new THREE.MeshBasicMaterial({color:0x5dff9a,wireframe:true,transpare
 function getEnemy(k){
  const pl=POOL[k]||(POOL[k]=[]);let e=pl.pop();
  if(e)return e;
- const M=getEMod(k),g=new THREE.Group(),body=mkMesh({lit:M.body.lit,glow:M.body.glow});g.add(body);
+ const M=getEMod(k),g=new THREE.Group(),body=mkMesh({lit:M.body.lit,glow:M.body.glow},3);g.add(body);
  e={k,g,body,def:EN[k]};
  if(M.rot){const r=new THREE.Mesh(M.rot.lit,matLit);r.position.y=M.rotY;g.add(r);e.rot=r}
  e.ring=new THREE.Mesh(ringGeo,ringMats.k);e.ring.rotation.x=Math.PI/2;e.ring.scale.setScalar(EN[k].r*1.3);e.ring.visible=false;g.add(e.ring);
@@ -52,6 +53,7 @@ function setCloak(e,on){
 function pickTarget(e){
  const S=G.S;if(!S.length)return null;const pf=e.def.pf;let c=null;
  if(e.k==='bos')return G.cc;
+ if(CV&&CV.alive&&Math.random()<.45&&Math.hypot(CV.x-e.x,CV.z-e.z)<60)return CV;
  if(pf===1&&Math.random()<.7)return G.cc;
  if(pf===2){let bs=-1;for(const s of S){let n=0;for(const o of S)if(Math.abs(o.x-s.x)+Math.abs(o.z-s.z)<5)n++;n+=Math.random();if(n>bs){bs=n;c=s}}return c}
  if(pf===3){const r=S.filter(s=>s.t==='rad');if(r.length)return pick(r)}
@@ -193,6 +195,7 @@ function kamiBoom(e,T){
  flashLight(e.x,e.y,e.z,0xffa050,1.6);puff(e.x,e.y,e.z,12,5,AM,.8,.5,2);puff(e.x,e.y,e.z,5,3,WH,1,.2);ringFx(e.x,e.y,e.z,5,0xffc46a,.35);sfx('boom');
  const D=eDmg(e);
  for(const s of G.S.slice()){const q=Math.hypot(s.x-e.x,s.z-e.z);if(q<2.6)dmgStruct(s,q<1.8?D:D*.5,s.x,s.y+1,s.z)}
+ if(CV&&CV.alive&&Math.hypot(CV.x-e.x,CV.z-e.z)<2.6)dmgConvoy(CV,D,CV.x,CV.y+.8,CV.z);
  killEnemy(e);
 }
 /* siege airship: lobs artillery shells from far away */
@@ -229,7 +232,7 @@ function killEnemy(e){
  G.E.splice(i,1);e.alive=0;
  if(e.cone)e.cone.visible=false;if(e.pool)e.pool.visible=false;e.sring.visible=false;
  if(e.cloak&&!e.vis)setCloak(e,false);
- debris(e.x,e.y,e.z,d.r>2.5?14:5,6,d.r>2.5?.3:.14,2);e.wt=e.wm=d.r>2.5?2.4:.8;e.wr=(Math.random()<.5?-1:1)*rnd(2,5);G.W.push(e);
+ debris(e.x,e.y,e.z,d.r>2.5?14:5,6,d.r>2.5?.3:.14,2);fireball(e.x,e.y,e.z,d.r*2.6+1.2,.35);e.wt=e.wm=d.r>2.5?2.4:.8;e.wr=(Math.random()<.5?-1:1)*rnd(2,5);G.W.push(e);
  puff(e.x,e.y,e.z,8,5,AM,.9,.5,3);puff(e.x,e.y,e.z,d.r>2.5?24:9,d.r>2.5?14:9,0xffd9a0,.26,.9,14,3);ringFx(e.x,e.y,e.z,d.r*2.4,0xffc46a,.4);sfx(d.r>2.5?'bigboom':'boom');addShake(e.x,e.z,d.r>2.5?.5:.05);
  if(e.suic){e.suic=0;e.wt=e.wm=.05;if(e.grp)e.grp.alive--;return}
  if(G.demo)return;
@@ -265,7 +268,7 @@ function wreckEnd(e){
  if(e.k==='bos')for(let k=0;k<6;k++)puff(e.x+rnd(-6,6),e.y+rnd(-2,2),e.z+rnd(-6,6),20,8,AM,1.4,1.2,2);
  sfx(d.r>2.5?'bigboom':'boom');addShake(e.x,e.z,big>2?.8:big>1?.14:.05);
 
- debris(e.x,y,e.z,Math.round(9*big),8*Math.min(big,2),.15*big,3);
+ debris(e.x,y,e.z,Math.round(9*big),8*Math.min(big,2),.15*big,3);fireball(e.x,y,e.z,d.r*3.4+2,.6);fireball(e.x+rnd(-1,1)*big,y+.4,e.z+rnd(-1,1)*big,d.r*2.2+1.4,.75);smokeBall(e.x,y,e.z,d.r*2.4+1.5,2.8);if(big>2)for(let k=0;k<4;k++)setTimeout(()=>{fireball(e.x+rnd(-5,5),y+rnd(-1,2),e.z+rnd(-5,5),rnd(4,7),.7);sfx('boom')},k*140);
  if(hasCell(Math.floor(e.x/CELL),Math.floor(e.z/CELL))&&y<3){addScorch(e.x,e.z,1.2*big);addFire(e.x,gAt(e.x,e.z),e.z,2.5+big,big>2?2:1)}
  e.g.visible=false;(POOL[e.k]||(POOL[e.k]=[])).push(e);
 }
@@ -308,6 +311,7 @@ function updProj(dt){
     if(p.y<=terrH(p.x,p.z)+.25){
      flashLight(p.x,.8,p.z,0xff9a4d,2);puff(p.x,.4,p.z,16,5,AM,.9,.6,2);puff(p.x,.4,p.z,8,3,0x666677,1.3,1,-1);sfx('boom');
      for(const s of G.S.slice())if(Math.hypot(s.x-p.x,s.z-p.z)<p.splash+.5)dmgStruct(s,p.dmg,s.x,s.y+1,s.z);
+     if(CV&&CV.alive&&Math.hypot(CV.x-p.x,CV.z-p.z)<p.splash+.9)dmgConvoy(CV,p.dmg,CV.x,CV.y+.8,CV.z);
      p.a=0;continue;
     }
    }else{

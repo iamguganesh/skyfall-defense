@@ -39,6 +39,7 @@ rpt:P('M9 2h6v7h7v6h-7v7H9v-7H2V9h7z'),
 pdl:P('M11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4zM12 6a6 6 0 100 12 6 6 0 000-12zm0 3a3 3 0 110 6 3 3 0 010-6z'),
 tes:P('M13 1L4 14h6l-2 9 10-14h-6z'),
 rail:P('M1 9h15l3-4h4v14h-4l-3-4H1z'),
+snt:P('M12 2l3 7v7h-6V9zM4 13l3 3v5H2v-4zM20 13l2 4v4h-5v-5z'),
 drn:P('M3 3h5l4 4 4-4h5v5l-4 4 4 4v5h-5l-4-4-4 4H3v-5l4-4-4-4z'),
 zep:P('M2 12c0-4 5-7 10-7s10 3 10 7-5 7-10 7S2 16 2 12zm17 5l3 4h-4zM5 17l-3 4h4z'),
 dsr:P('M12 9a3 3 0 100 6 3 3 0 000-6zM5 5a10 10 0 000 14l1.5-1.5a8 8 0 010-11zM19 5a10 10 0 010 14l-1.5-1.5a8 8 0 000-11z')
@@ -58,6 +59,7 @@ flak:{n:'Flak Array',cat:0,cost:200,hp:150,rng:17,dmg:9,rate:2.2,dt:'k',pw:-2,w:
 pdl:{n:'Point Defense',cat:0,cost:150,hp:120,rng:11,dmg:5,rate:6,dt:'k',pw:-1,w:1,d:'Short range. Shreds drone swarms (x3 vs drones).'},
 tes:{n:'Tesla Coil',cat:0,cost:190,hp:130,rng:11,dmg:22,rate:1.3,dt:'e',pw:-3,w:1,d:'Lightning arcs between 4 enemies and stuns them.'},
 rail:{n:'Railgun',cat:0,cost:260,hp:150,rng:30,dmg:140,rate:.35,dt:'k',pw:-3,w:2,d:'Huge slug pierces every enemy in a line.'},
+snt:{n:'Sentinel Launcher',cat:0,cost:190,hp:150,rng:30,dmg:58,rate:1,dt:'m',pw:-2,w:1,d:'Heavy missiles. Fires by itself, or switch to MANUAL to aim and fire from ground level.'},
 shd:{n:'Energy Shield',cat:1,cost:180,hp:140,rng:5.2,dmg:0,rate:0,dt:'k',pw:-2,w:2,d:'Dome absorbs hits for nearby structures.'},
 rep:{n:'Repair Station',cat:1,cost:100,hp:110,rng:8,dmg:0,rate:0,dt:'k',pw:-1,w:1,d:'Heals nearby structures over time.'},
 rpt:{n:'Auto-Repair Tower',cat:1,cost:160,hp:130,rng:9,dmg:0,rate:0,dt:'k',pw:-2,w:1,d:'Auto-repairs damaged buildings in range (3 s each) and spends credits. No tapping.'},
@@ -66,7 +68,7 @@ pow:{n:'Power Generator',cat:2,cost:70,hp:100,rng:0,dmg:0,rate:0,dt:'k',pw:8,w:1
 rad:{n:'Radar Station',cat:2,cost:120,hp:100,rng:60,dmg:0,rate:0,dt:'k',pw:-1,w:1,d:'Detects threats earlier and clearer.'},
 col:{n:'Resource Collector',cat:2,cost:90,hp:110,rng:0,dmg:0,rate:0,dt:'k',pw:-1,w:1,d:'Produces Defense Credits.'},
 boo:{n:'Range Booster',cat:2,cost:130,hp:100,rng:7,dmg:0,rate:0,dt:'k',pw:-1,w:1,d:'+range and fire rate for weapons nearby.'},
-cc:{n:'Command Core',cat:3,cost:0,hp:700,rng:0,dmg:0,rate:0,dt:'k',pw:0,w:2,d:'Lose this and the run ends.'}
+cc:{n:'Command Core',cat:3,cost:0,hp:1000,rng:0,dmg:0,rate:0,dt:'k',pw:0,w:2,d:'Lose this and the run ends.'}
 };
 const VAR={
 g_twin:{b:'gat',n:'Twin Gatling',r:1,cm:1.6,rate:1.5,d:'+50% fire rate.'},
@@ -95,7 +97,7 @@ const ECLS={hel:'Scout',fig:'Fighter',bom:'Heavy',ste:'Stealth',spc:'Alien',drn:
 const RES=[
 {id:'can',t:'u',n:'Heavy Cannon',c:30},{id:'rad',t:'u',n:'Radar Station',c:25},{id:'shd',t:'u',n:'Energy Shield',c:60},{id:'mis',t:'u',n:'Missile Launcher',c:50},
 {id:'boo',t:'u',n:'Range Booster',c:70},{id:'las',t:'u',n:'Laser Tower',c:90},{id:'flak',t:'u',n:'Flak Array',c:110},
-{id:'rpt',t:'u',n:'Auto-Repair Tower',c:80},{id:'pdl',t:'u',n:'Point Defense',c:90},{id:'tes',t:'u',n:'Tesla Coil',c:120},{id:'rail',t:'u',n:'Railgun',c:150}];
+{id:'rpt',t:'u',n:'Auto-Repair Tower',c:80},{id:'pdl',t:'u',n:'Point Defense',c:90},{id:'tes',t:'u',n:'Tesla Coil',c:120},{id:'rail',t:'u',n:'Railgun',c:150},{id:'snt',t:'u',n:'Sentinel Launcher',c:70}];
 const TECH=[
 {id:'armor',n:'Reinforced Plating',d:'+5% structure health per level',c:[40,80,140]},
 {id:'logi',n:'Salvage Logistics',d:'+5% credits from kills per level',c:[40,80,140]},
@@ -138,6 +140,8 @@ if(!SV.qSet){
  if(/Mobi|Android|iPhone/i.test(nv.userAgent||'')&&q>1)q=1;
  SV.q=q;SV.qSet=1;if(q===0)SV.fps=1;save();
 }
+/* saves from before the heavy visual update: phones move from HIGH to BALANCED once (they can switch back in Settings) */
+if(SV.qv!==2){SV.qv=2;if(/Mobi|Android|iPhone/i.test((typeof navigator!=='undefined'?navigator.userAgent:'')||'')&&SV.q>1)SV.q=1;save()}
 /* lights per enemy: [x,y,z, color, size, blink 0 steady/1 slow/2 strobe], local space, +z is forward */
 const LAMPS={
  hel:[[.25,-.05,.85,0xfff2c8,1.5,0],[-.25,-.05,.85,0xfff2c8,1.5,0],[0,.55,-1.8,0xff3b3b,.9,1],[0,-.5,0,0xffffff,1,2]],

@@ -34,10 +34,12 @@ const MB={
   +li('pow',RCOL[3],'Power','Weapons need power. If PWR at the top is red (used is higher than output), they fire slower. Build Power Generators.')
   +li('rep',RCOL[1],'Tap a building to manage it','See its health, repair it, upgrade it, or choose who it shoots first: NEAREST, STRONGEST or FASTEST.')
   +li('rpt',RCOL[2],'Auto-Repair Tower (research it first)','Locked until you research it on the home screen. Once built, it fixes damaged buildings in its range by itself: about 3 seconds each, and it spends credits. No tapping.')
+  +li('col',RCOL[3],'CONVOY tab','Every minute or so a supply truck drives the road to your base. Enemies hunt it. If it arrives you get credits, if it dies you get nothing. Spend credits on ARMOR (health), CARGO (more credits) and GUNS (it shoots back).')
+  +li('snt',RCOL[2],'Sentinel Launcher (research it first)','A heavy missile tower. It fires by itself. Tap it and choose MANUAL to take control: the view drops to ground level, drag to aim, hold FIRE. The crosshair turns red on a lock. EXIT returns it to auto.')
   +li('boo',RCOL[2],'LAND tab','Tap a green tile on the map to buy more land. More land means more room for buildings.')
   +S('WATCHING THE FIGHT')
   +li('rad',RCOL[2],'Radar (top right)','Grey dot: something far away. Coloured: type known. Real shape: identified. Radar Stations see farther and clearer. Electronic storms scramble it.')
-  +li('las',RCOL[2],'SKY / BASE button (bottom right)','BASE is the top-down view for building. SKY puts you on the ground inside the base. Drag to turn all the way around and watch enemy lights in the dark.')
+  +li('las',RCOL[2],'SKY / BASE button (bottom right)','BASE is the high view for building and watching the fight. SKY puts you on the ground inside the base: use the stick (or W A S D) to walk, drag to look around, and watch enemy lights in the dark.')
   +li('dome',RCOL[3],'Four emergency buttons','DOME: base cannot be hurt for a few seconds. EMP: stuns nearby enemies. STRIKE: press it, then tap an enemy. REPAIR: heals everything. Each one has a cooldown.')
   +S('ENEMIES')
   +li('hel',C,'Scout Copter','Weak and fast. Comes in groups.')
@@ -50,6 +52,7 @@ const MB={
   +li('zep',C,'Siege Airship','Huge and slow. Shells your base from far away. Use long range weapons like Missiles and the Railgun.')
   +li('bos',C,'Colossal Carrier','Boss. Watch for its beam warning and use DOME.')
   +S('AFTER A RUN')
+  +li('atom',RCOL[2],'Daily Sortie','The gold button on the home screen. Everyone gets the same land and the same attack pattern each day. Beat your best score, keep your streak and share the result.')
   +li('atom',RCOL[2],'Research Points','Spend them on the home screen to unlock new buildings and permanent upgrades. Blueprints you find stay in your collection.');
  },
  rec(){
@@ -60,7 +63,7 @@ const MB={
   return`<div class="li"><div class="t"><b>Sound</b><span>Effects and alerts</span></div><button class="btn p" data-buy="s:snd">${SV.snd?'ON':'OFF'}</button></div>
   <div class="li"><div class="t"><b>Music</b><span>Sci-fi background music</span></div><button class="btn p" data-buy="s:mus">${SV.mus===0?'OFF':'ON'}</button></div>
   <div class="li"><div class="t"><b>Commander voice</b><span>Spoken radio warnings (subtitles always show)</span></div><button class="btn p" data-buy="s:cmd">${SV.cmd===0?'OFF':'ON'}</button></div>
-  <div class="li"><div class="t"><b>Graphics</b><span>Lower is smoother on older phones</span></div><button class="btn p" data-buy="s:q">${['LOW','MEDIUM','HIGH'][QL]}</button></div>
+  <div class="li"><div class="t"><b>Graphics</b><span>BALANCED is best for most phones. HIGH is sharpest but uses more battery.</span></div><button class="btn p" data-buy="s:q">${['LOW','BALANCED','HIGH'][QL]}</button></div>
   <div class="li"><div class="t"><b>Battery saver</b><span>30 FPS uses less power and heat on weak phones</span></div><button class="btn p" data-buy="s:fps">${SV.fps?'30 FPS':'60 FPS'}</button></div>
   <div class="li"><div class="t"><b>How to play</b><span>Quick guide to the game</span></div><button class="btn p" data-buy="s:how">OPEN</button></div>
   <div class="li"><div class="t"><b>Reset progress</b><span>Erases research, blueprints and records</span></div><button class="btn x" data-buy="s:reset">RESET</button></div>`;

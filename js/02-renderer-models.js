@@ -15,7 +15,7 @@ const under=new THREE.DirectionalLight(0x3a5aa0,0.34);under.position.set(10,-40,
 let QL=SV.q;
 function resize(){
  const w=innerWidth,h=innerHeight,dpr=window.devicePixelRatio||1;
- renderer.setPixelRatio(Math.min(dpr,[.85,1.5,2][QL]));
+ renderer.setPixelRatio(Math.min(dpr,[.85,1.25,2][QL]));
  renderer.setSize(w,h,false);
  camera.aspect=w/h;camera.fov=w/h<0.8?64:52;camera.updateProjectionMatrix();
 }
@@ -66,6 +66,7 @@ const matCloakL=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:tru
 const matCloakG=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.16,depthWrite:false});
 /* polished silver for defenses (Phong highlights + night-sky reflections), dull gunmetal for land */
 const matMetal=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,specular:0xe6ecf5,shininess:85,reflectivity:.5,combine:THREE.MixOperation});
+const matEnem=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,specular:0x9aa6b8,shininess:70,reflectivity:.38,combine:THREE.MixOperation});
 const matLand=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,specular:0x5a6470,shininess:38});
 /* procedural surface detail (panel seams, rivets, scratches, grime) projected on every model from 3 sides: no UVs or image files needed */
 let _sd=12345;const rn=()=>(_sd=(_sd*16807)%2147483647)/2147483647;
@@ -106,7 +107,7 @@ function detailize(mat,tex,S,A,spec){
 let envRT=null;
 function buildEnv(){
  if(envRT){envRT.dispose();envRT=null}
- matMetal.envMap=null;
+ matMetal.envMap=null;matEnem.envMap=null;
  if(QL>=1){
   const es=new THREE.Scene();
   es.add(new THREE.Mesh(new THREE.SphereGeometry(50,16,10),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
@@ -115,15 +116,15 @@ function buildEnv(){
   for(const q of[[-30,25,-30,10,0xffffff],[32,18,20,7,0xcfe0ff],[0,44,0,10,0xdfe8ff],[10,5,-45,6,0xffd9a0],[-28,10,30,5,0xffe6c0]]){
    const pl=new THREE.Mesh(new THREE.PlaneGeometry(q[3],q[3]),new THREE.MeshBasicMaterial({color:q[4],side:THREE.DoubleSide}));pl.position.set(q[0],q[1],q[2]);pl.lookAt(0,0,0);es.add(pl);
   }
-  envRT=new THREE.WebGLCubeRenderTarget(64);new THREE.CubeCamera(.1,200,envRT).update(renderer,es);matMetal.envMap=envRT.texture;
+  envRT=new THREE.WebGLCubeRenderTarget(64);new THREE.CubeCamera(.1,200,envRT).update(renderer,es);matMetal.envMap=envRT.texture;matEnem.envMap=envRT.texture;
  }
- matMetal.needsUpdate=true;
+ matMetal.needsUpdate=true;matEnem.needsUpdate=true;
 }
 /* enemy lights that really light (and glint off) the defenses: a few point lights follow the closest enemies, plus one flash light for explosions and muzzle flashes */
 moon.shadow.mapSize.set(1024,1024);{const sc=moon.shadow.camera;sc.left=-30;sc.right=30;sc.top=30;sc.bottom=-30;sc.near=20;sc.far=150;moon.shadow.bias=-.0006;moon.shadow.normalBias=.03}
 const matTerrain=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:false,specular:0x5a6470,shininess:30});
 detailize(matTerrain,texLand,'.42','.8',true);
-detailize(matMetal,texMetal,'1.15','.85',true);detailize(matLand,texLand,'.42','.8',true);detailize(matLit,texMetal,'1.9','.65',false);
+detailize(matMetal,texMetal,'1.15','.85',true);detailize(matEnem,texMetal,'1.7','.7',true);detailize(matLand,texLand,'.42','.8',true);detailize(matLit,texMetal,'1.9','.65',false);
 const ELIGHTS=[0,1,2,3].map(()=>new THREE.PointLight(0xffffff,0,48,1.6));let eLcount=3;
 function applyLights(){
  for(const l of ELIGHTS)scene.remove(l);
@@ -133,7 +134,7 @@ function applyLights(){
 }
 const mkMesh=(m,metal)=>{
  const g=new THREE.Group();
- if(m.lit){const a=new THREE.Mesh(m.lit,metal===2?matLand:metal?matMetal:matLit);a.matrixAutoUpdate=true;if(metal===true){a.castShadow=true;a.receiveShadow=true}else if(metal===2)a.receiveShadow=true;g.add(a);g.userData.lit=a}
+ if(m.lit){const a=new THREE.Mesh(m.lit,metal===2?matLand:metal===3?matEnem:metal?matMetal:matLit);a.matrixAutoUpdate=true;if(metal===true){a.castShadow=true;a.receiveShadow=true}else if(metal===2)a.receiveShadow=true;g.add(a);g.userData.lit=a}
  if(m.glow){const b=new THREE.Mesh(m.glow,matGlow);g.add(b);g.userData.glow=b}
  return g;
 };
@@ -192,6 +193,10 @@ function buildStruct(k){
   R.base=merge([cyl(1.0,1.2,.28,8,SM,0,.14,0),cyl(.7,.88,.2,8,SL,0,.38,0),cyl(1.02,1.02,.04,8,CY,0,.3,0,{glow:1}),box(.3,.5,.3,SD,.8,.45,.8),box(.3,.5,.3,SD,-.8,.45,.8),box(.3,.5,.3,SD,.8,.45,-.8),box(.3,.5,.3,SD,-.8,.45,-.8)]);
   R.head=merge([box(1.0,.5,1.1,SL,0,.05,-.1),box(.14,.2,2.8,SD,.2,.12,1.6),box(.14,.2,2.8,SD,-.2,.12,1.6),box(.2,.08,2.8,CY,0,.2,1.6,{glow:1}),box(.7,.1,.3,CY,0,.34,-.3,{glow:1}),box(.5,.36,.4,SM,0,0,-.85)]);
   R.hy=.8;R.muz=[0,.12,3.0];break;
+ case 'snt':{
+  R.base=merge([cyl(.95,1.1,.3,8,SM,0,.15,0),cyl(.75,.9,.22,8,SL,0,.4,0),cyl(.97,.97,.04,8,AM,0,.3,0,{glow:1}),box(.26,.5,.26,SD,.72,.45,.72),box(.26,.5,.26,SD,-.72,.45,.72),box(.26,.5,.26,SD,.72,.45,-.72),box(.26,.5,.26,SD,-.72,.45,-.72)]);
+  const tb=[];for(const x of[-.28,.28])tb.push(cyl(.15,.15,1.25,8,SD,x,.25,.45,{r:[Math.PI/2-.5,0,0]}),cyl(.11,.11,.06,8,AM,x,.55,.99,{r:[Math.PI/2-.5,0,0],glow:1}));
+  R.head=merge([box(.95,.46,.8,SL,0,.04,0),box(.5,.3,.5,SM,0,.38,-.12),sph(.16,CY,0,.58,-.12,{glow:1}),box(.12,.12,.5,SD,0,.1,-.55),...tb]);R.hy=.8;R.muz=[0,.56,1.0];break;}
  case 'bar':
   R.base=merge([box(1.1,.22,.5,SM,0,.11,0),cone(.28,.95,4,SL,-.36,.6,0),cone(.28,1.15,4,SL,0,.7,0),cone(.28,.95,4,SL,.36,.6,0),box(1.12,.05,.52,AM,0,.24,0,{glow:1})]);break;
  case 'pow':

@@ -187,8 +187,9 @@ function sectionMesh(sx,sz){
   const q=edge?[(hash(x*3.7+z*1.9+TSEED)-.5)*.5,(hash(x*2.3+z*4.1-TSEED)-.5)*.5]:[0,0];
   id=pos.length/3;vmap.set(key,id);vtop[id]=[x+q[0],h,z+q[1]];
   pos.push(x+q[0],h,z+q[1]);nor.push(-gx/nl,1/nl,-gz/nl);
-  tc.copy(grass).lerp(rock,Math.max(sstep(.3,.85,sl),sstep(2.3,3.5,h)));
-  tc.multiplyScalar(LD*(.78+.22*sstep(-1.6,.2,h))*(1+(hash(hx*7.1+hz*13.3+sd)-.5)*.22));
+  tc.copy(grass);const pt=Math.sin(x*.85+TSEED)*Math.sin(z*.7-TSEED*.5)+Math.sin(x*2.1+z*1.8)*.5;
+  tc.lerp(soil,sstep(.5,1.4,pt)*.6).lerp(rock,Math.max(sstep(.3,.85,sl),sstep(2.3,3.5,h)));
+  tc.multiplyScalar(LD*(.78+.22*sstep(-1.6,.2,h))*(1-.28*sstep(-1.2,-.4,-pt))*(1+(hash(hx*7.1+hz*13.3+sd)-.5)*.3));
   col.push(tc.r,tc.g,tc.b);vcol[id]=[tc.r,tc.g,tc.b];return id;
  }
  const walls=[],vcol=[];
@@ -232,13 +233,20 @@ function sectionMesh(sx,sz){
  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
  geo.setIndex(idx);geo.computeBoundingSphere();
  const tm=new THREE.Mesh(geo,matTerrain);tm.receiveShadow=true;
- /* pebbles and grass tufts lying on the ground */
- const tuft=new THREE.Color(T.top).multiplyScalar(1.4*LD).getHex();
- for(let n=0;n<16;n++){
+ /* pebbles, rocks, bushes and grass clumps lying on the ground */
+ const NT=QL===0?30:QL===1?60:90;
+ for(let n=0;n<NT;n++){
   const x=(i0+hash(sd+n*2.1)*SEC)*CELL,z=(j0+hash(sd+n*3.7+9)*SEC)*CELL;
-  if(!P(Math.floor(x/CELL),Math.floor(z/CELL)))continue;const h=terrH(x,z);
-  if(n<5)deco.push(box(.14+hash(sd+n)*.16,.09,.14+hash(sd+n+4)*.14,dk(T.rock),x,h+.04,z,{r:[0,hash(sd+n*5)*3,0]}));
-  else deco.push(cone(.06,.2+hash(sd+n)*.12,4,tuft,x,h+.1,z));
+  if(!P(Math.floor(x/CELL),Math.floor(z/CELL)))continue;
+  if(!sx&&!sz&&Math.hypot(x,z)<2.7)continue;
+  const h=terrH(x,z),k=n%10,r1=hash(sd+n*1.3+4),r2=hash(sd+n*4.1+7);
+  if(k<2)deco.push(box(.12+r1*.16,.08+r2*.05,.12+r2*.14,dk(T.rock),x,h+.04,z,{r:[0,r1*3,0]}));
+  else if(k===2)deco.push(oct(.16+r1*.2,dk(T.rock),x,h+.05,z,{s:[1.3,.7,1],r:[0,r2*6,0]}));
+  else if(k===3&&T.tr)deco.push(oct(.18+r1*.14,new THREE.Color(T.top).multiplyScalar(LD*(.9+r2*.5)).getHex(),x,h+.14,z,{s:[1.3,.9,1.3],r:[0,r2*6,0]}),oct(.12+r1*.1,new THREE.Color(T.top).multiplyScalar(LD*(1.2+r1*.5)).getHex(),x+.12,h+.2,z-.06,{s:[1,.9,1]}));
+  else{
+   const gc=new THREE.Color(T.top).multiplyScalar(LD*(1.1+r1*.9)).getHex();
+   for(let b=0;b<3+(n&1);b++){const ox=(hash(n*5+b)-.5)*.16,oz=(hash(n*7+b+2)-.5)*.16,hh=.16+hash(n*3+b)*.22;deco.push(cone(.035,hh,3,gc,x+ox,h+hh*.5,z+oz,{r:[(hash(n+b)-.5)*.5,0,(hash(n*2+b)-.5)*.5]}))}
+  }
  }
  const g=new THREE.Group();g.add(tm);if(deco.length)g.add(mkMesh(merge(deco,1),2));
  g.userData.kind=landKind(sx,sz);
