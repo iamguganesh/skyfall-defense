@@ -155,15 +155,15 @@ function upgGeo(w,L){
  const R=w===2?1.3:.62,n=w===2?10:6,p=[];
  for(let i=0;i<n;i++){const a=i*TAU/n;p.push(box(w===2?.5:.3,.26,.08,i%2?SL:SM,Math.sin(a)*R,.2,Math.cos(a)*R,{r:[0,a,0]}))}
  if(L>=3){
-  p.push(tor(R*1.02,.035,BR,0,.07,0));
-  for(const sx of[-1,1])p.push(box(.16,.16,.34,SD,sx*(R+.06),.3,0),box(.18,.04,.36,BR,sx*(R+.06),.4,0));
+  p.push(tor(R*1.02,.035,BR,0,.07,0,{keep:1}));
+  for(const sx of[-1,1])p.push(box(.16,.16,.34,SD,sx*(R+.06),.3,0),box(.18,.04,.36,BR,sx*(R+.06),.4,0,{keep:1}));
  }
  if(L>=4){
   for(const sx of[-1,1])for(const sz of[-1,1]){const x=sx*R*.78,z=sz*R*.78;p.push(cyl(.035,.06,w===2?1.0:.7,5,SL,x,w===2?.5:.35,z),box(.09,.09,.09,0xfff1d0,x,w===2?1.04:.74,z,{glow:1}))}
  }
  if(L>=5){
-  p.push(tor(R*1.1,.05,0xffd98a,0,.06,0,{glow:1}),tor(R*.9,.03,GD,0,.14,0));
-  for(const sx of[-1,1])for(const sz of[-1,1])p.push(cone(.1,.34,4,GD,sx*R*1.05,.2,sz*R*1.05));
+  p.push(tor(R*1.1,.05,0xffd98a,0,.06,0,{glow:1}),tor(R*.9,.03,GD,0,.14,0,{keep:1}));
+  for(const sx of[-1,1])for(const sz of[-1,1])p.push(cone(.1,.34,4,GD,sx*R*1.05,.2,sz*R*1.05,{keep:1}));
  }
  return UPGC[k]=merge(p);
 }

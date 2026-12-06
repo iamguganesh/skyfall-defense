@@ -110,7 +110,8 @@ function showResult(){
 const pch=document.createElement('div');pch.id='pCh';pch.style.cssText='width:100%;max-width:360px';$('pause').insertBefore(pch,$('pause').querySelector('.menu'));
 function setK(){const k=renderer.domElement.height/2/Math.tan(camera.fov*Math.PI/360);pMat.uniforms.uK.value=k;lampMat.uniforms.uK.value=k}
 addEventListener('resize',setK);
-const _ap=applyQ;applyQ=function(){_ap();setK()};
+const grain=document.createElement('div');grain.style.cssText="position:fixed;inset:0;pointer-events:none;opacity:.09;mix-blend-mode:overlay;background-image:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>\")";canvas.insertAdjacentElement('afterend',grain);
+const _ap=applyQ;applyQ=function(){_ap();setK();grain.style.display=QL===0?'none':'block'};
 abBtns();applyQ();
 {const v=document.createElement('div');v.style.cssText='position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)';canvas.insertAdjacentElement('afterend',v)}
 goHome();requestAnimationFrame(loop);

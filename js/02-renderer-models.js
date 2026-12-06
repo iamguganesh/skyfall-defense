@@ -22,13 +22,13 @@ function resize(){
 addEventListener('resize',resize);
 /* ---------- geometry merge helpers: every model is 1-2 draw calls ---------- */
 const _m=new THREE.Matrix4(),_q=new THREE.Quaternion(),_e=new THREE.Euler(),_p=new THREE.Vector3(),_s=new THREE.Vector3(),_c=new THREE.Color();
-const part=(g,c,x=0,y=0,z=0,o={})=>({g,c,p:[x,y,z],r:o.r||[0,0,0],s:o.s||[1,1,1],glow:o.glow});
+const part=(g,c,x=0,y=0,z=0,o={})=>({g,c,p:[x,y,z],r:o.r||[0,0,0],s:o.s||[1,1,1],glow:o.glow,keep:o.keep});
 const box=(w,h,d,c,x,y,z,o)=>part(new THREE.BoxGeometry(w,h,d),c,x,y,z,o);
 const cyl=(rt,rb,h,sg,c,x,y,z,o)=>part(new THREE.CylinderGeometry(rt,rb,h,sg),c,x,y,z,o);
 const cone=(r,h,sg,c,x,y,z,o)=>part(new THREE.ConeGeometry(r,h,sg),c,x,y,z,o);
 const oct=(r,c,x,y,z,o)=>part(new THREE.OctahedronGeometry(r),c,x,y,z,o);
-const sph=(r,c,x,y,z,o)=>part(new THREE.SphereGeometry(r,8,6),c,x,y,z,o);
-const tor=(r,t,c,x,y,z,o)=>part(new THREE.TorusGeometry(r,t,4,10),c,x,y,z,Object.assign({r:[Math.PI/2,0,0]},o));
+const sph=(r,c,x,y,z,o)=>part(new THREE.SphereGeometry(r,14,10),c,x,y,z,o);
+const tor=(r,t,c,x,y,z,o)=>part(new THREE.TorusGeometry(r,t,6,20),c,x,y,z,Object.assign({r:[Math.PI/2,0,0]},o));
 const FLAT=[Math.PI/2,0,0];
 function join(list){
  if(!list.length)return null;
@@ -40,7 +40,7 @@ function join(list){
  r.computeBoundingSphere();return r;
 }
 let SOFT=false;const _hsl={h:0,s:0,l:0};
-function merge(parts){
+function merge(parts,flat){
  const lit=[],glow=[];
  for(const p of parts){
   const g=p.g.index?p.g.toNonIndexed():p.g.clone();
@@ -48,7 +48,13 @@ function merge(parts){
   _m.compose(_p,_q,_s);g.applyMatrix4(_m);
   const n=g.attributes.position.count,col=new Float32Array(n*3);_c.set(p.c);
   if(SOFT&&p.glow){_c.getHSL(_hsl);_c.setHSL(_hsl.h,_hsl.s*.4,Math.min(.6,_hsl.l*.75))}
-  for(let i=0;i<n;i++){col[i*3]=_c.r;col[i*3+1]=_c.g;col[i*3+2]=_c.b}
+  /* realism: muted, military paint (less saturated) and baked ambient occlusion: darker near the ground and on undersides */
+  else if(!p.glow&&!flat&&!p.keep){_c.getHSL(_hsl);_c.setHSL(_hsl.h,_hsl.s*.55,_hsl.l*.92)}
+  const pa=g.attributes.position,na=g.attributes.normal;
+  for(let i=0;i<n;i++){
+   let f=1;if(!p.glow&&!flat){f=.5+.5*Math.min(1,Math.max(0,(pa.getY(i)+.05)/1.5));if(na.getY(i)<-.4)f*=.6}
+   col[i*3]=_c.r*f;col[i*3+1]=_c.g*f;col[i*3+2]=_c.b*f;
+  }
   g.setAttribute('color',new THREE.BufferAttribute(col,3));g.deleteAttribute('uv');
   (p.glow?glow:lit).push(g);
  }
@@ -61,6 +67,42 @@ const matCloakG=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,
 /* polished silver for defenses (Phong highlights + night-sky reflections), dull gunmetal for land */
 const matMetal=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,specular:0xe6ecf5,shininess:85,reflectivity:.5,combine:THREE.MixOperation});
 const matLand=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,specular:0x5a6470,shininess:38});
+/* procedural surface detail (panel seams, rivets, scratches, grime) projected on every model from 3 sides: no UVs or image files needed */
+let _sd=12345;const rn=()=>(_sd=(_sd*16807)%2147483647)/2147483647;
+function mkTex(kind){
+ try{
+  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+  if(kind==='metal'){
+   x.fillStyle='#c4c4c4';x.fillRect(0,0,128,128);
+   for(let i=0;i<150;i++){const y=rn()*128,l=10+rn()*60,xx=rn()*128;x.fillStyle=rn()>.5?'rgba(255,255,255,'+(.04+rn()*.07)+')':'rgba(0,0,0,'+(.04+rn()*.07)+')';x.fillRect(xx,y,l,1)}
+   for(let i=0;i<9;i++){const gx=rn()*120,gy=rn()*120,gr=x.createRadialGradient(gx,gy,1,gx,gy,10+rn()*22);gr.addColorStop(0,'rgba(20,18,14,.34)');gr.addColorStop(1,'rgba(20,18,14,0)');x.fillStyle=gr;x.fillRect(0,0,128,128)}
+   x.fillStyle='#4a4a4a';x.fillRect(0,0,128,2);x.fillRect(0,0,2,128);x.fillRect(0,63,128,2);x.fillRect(63,0,2,128);
+   x.fillStyle='rgba(255,255,255,.5)';x.fillRect(0,2,128,1);x.fillRect(2,0,1,128);x.fillRect(0,65,128,1);x.fillRect(65,0,1,128);
+   for(const [px,py] of[[8,8],[56,8],[8,56],[56,56],[72,8],[120,8],[72,56],[120,56],[8,72],[56,72],[8,120],[56,120],[72,72],[120,72],[72,120],[120,120]]){x.fillStyle='#3a3a3a';x.beginPath();x.arc(px,py,2.2,0,6.3);x.fill();x.fillStyle='rgba(255,255,255,.55)';x.fillRect(px-1,py-1,1,1)}
+   for(let i=0;i<22;i++){x.strokeStyle='rgba(255,255,255,'+(.15+rn()*.25)+')';x.lineWidth=.7;x.beginPath();const a=rn()*128,b=rn()*128,d=rn()*6.3,l=6+rn()*24;x.moveTo(a,b);x.lineTo(a+Math.cos(d)*l,b+Math.sin(d)*l);x.stroke()}
+  }else{
+   x.fillStyle='#b4b4b4';x.fillRect(0,0,128,128);
+   for(let i=0;i<700;i++){const v=70+Math.floor(rn()*170);x.fillStyle='rgb('+v+','+v+','+v+')';x.fillRect(rn()*128,rn()*128,1+rn()*3,1+rn()*3)}
+   for(let i=0;i<14;i++){x.strokeStyle='rgba(0,0,0,.35)';x.lineWidth=1;x.beginPath();let a=rn()*128,b=rn()*128;x.moveTo(a,b);for(let k=0;k<4;k++){a+=rn()*18-9;b+=rn()*18-9;x.lineTo(a,b)}x.stroke()}
+   for(let i=0;i<10;i++){const gx=rn()*128,gy=rn()*128,gr=x.createRadialGradient(gx,gy,1,gx,gy,12+rn()*20);gr.addColorStop(0,'rgba(0,0,0,.3)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,128,128)}
+  }
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;try{t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())}catch(e){}return t;
+ }catch(e){return null}
+}
+const texMetal=mkTex('metal'),texLand=mkTex('land');
+function detailize(mat,tex,S,A,spec){
+ if(!tex)return;
+ mat.onBeforeCompile=sh=>{
+  if(QL===0)return;
+  sh.uniforms.dTex={value:tex};
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;varying vec3 vON;').replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=position;vON=normal;');
+  let f=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D dTex;varying vec3 vOP;varying vec3 vON;')
+   .replace('#include <color_fragment>','#include <color_fragment>\nvec3 bw=abs(normalize(vON))+.001;bw/=(bw.x+bw.y+bw.z);vec3 dt=texture2D(dTex,vOP.zy*'+S+').rgb*bw.x+texture2D(dTex,vOP.xz*'+S+').rgb*bw.y+texture2D(dTex,vOP.xy*'+S+').rgb*bw.z;diffuseColor.rgb*=mix(vec3(1.),dt*1.3,'+A+');');
+  if(spec)f=f.replace('#include <specularmap_fragment>','float specularStrength=mix(1.,dt.g*1.5,'+A+');');
+  sh.fragmentShader=f;
+ };
+ mat.customProgramCacheKey=()=>'dt'+S+A+(spec?1:0);
+}
 let envRT=null;
 function buildEnv(){
  if(envRT){envRT.dispose();envRT=null}
@@ -78,15 +120,18 @@ function buildEnv(){
  matMetal.needsUpdate=true;
 }
 /* enemy lights that really light (and glint off) the defenses: a few point lights follow the closest enemies, plus one flash light for explosions and muzzle flashes */
+moon.shadow.mapSize.set(1024,1024);{const sc=moon.shadow.camera;sc.left=-30;sc.right=30;sc.top=30;sc.bottom=-30;sc.near=20;sc.far=150;moon.shadow.bias=-.0006;moon.shadow.normalBias=.03}
+detailize(matMetal,texMetal,'.55','.85',true);detailize(matLand,texLand,'.42','.8',true);detailize(matLit,texMetal,'.3','.7',false);
 const ELIGHTS=[0,1,2,3].map(()=>new THREE.PointLight(0xffffff,0,48,1.6));let eLcount=3;
 function applyLights(){
  for(const l of ELIGHTS)scene.remove(l);
+ renderer.shadowMap.enabled=QL>=2;renderer.shadowMap.type=THREE.PCFSoftShadowMap;moon.castShadow=QL>=2;
  eLcount=[2,3,4][QL];for(let i=0;i<eLcount;i++)scene.add(ELIGHTS[i]);
  for(const m of[matMetal,matLand,matLit])m.needsUpdate=true;
 }
 const mkMesh=(m,metal)=>{
  const g=new THREE.Group();
- if(m.lit){const a=new THREE.Mesh(m.lit,metal===2?matLand:metal?matMetal:matLit);a.matrixAutoUpdate=true;g.add(a);g.userData.lit=a}
+ if(m.lit){const a=new THREE.Mesh(m.lit,metal===2?matLand:metal?matMetal:matLit);a.matrixAutoUpdate=true;if(metal===true){a.castShadow=true;a.receiveShadow=true}else if(metal===2)a.receiveShadow=true;g.add(a);g.userData.lit=a}
  if(m.glow){const b=new THREE.Mesh(m.glow,matGlow);g.add(b);g.userData.glow=b}
  return g;
 };

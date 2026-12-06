@@ -53,7 +53,7 @@ const getEMod=k=>EMOD[k]||(EMOD[k]=buildEnemy(k));
 {
  const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
   vertexShader:'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'varying float h;void main(){vec3 lo=vec3(.007,.009,.016),mid=vec3(.003,.004,.008),hi=vec3(.001,.0015,.003);float a=clamp(h,0.,1.);vec3 c=mix(lo,mid,smoothstep(0.,.22,a));c=mix(c,hi,smoothstep(.18,.85,a));if(h<0.)c=mix(lo,vec3(.002,.003,.006),clamp(-h*2.5,0.,1.));gl_FragColor=vec4(c,1.);}'});
+  fragmentShader:'varying float h;void main(){vec3 lo=vec3(.02,.025,.04),mid=vec3(.003,.004,.008),hi=vec3(.001,.0015,.003);float a=clamp(h,0.,1.);vec3 c=mix(lo,mid,smoothstep(0.,.22,a));c=mix(c,hi,smoothstep(.18,.85,a));if(h<0.)c=mix(lo,vec3(.002,.003,.006),clamp(-h*2.5,0.,1.));gl_FragColor=vec4(c,1.);}'});
  const sky=new THREE.Mesh(new THREE.SphereGeometry(480,16,10),skyMat);sky.renderOrder=-10;scene.add(sky);
  /* no stars, no moon: the battle glare hides them */
 }
@@ -73,7 +73,7 @@ const groundTex=(()=>{try{const c=document.createElement('canvas');c.width=c.hei
  for(let i=0;i<260;i++){const v=150+Math.floor(hash(i*1.7)*105);x.fillStyle='rgb('+v+','+v+','+v+')';x.fillRect(Math.floor(hash(i*3.3+1)*64),Math.floor(hash(i*5.9+2)*64),2,2)}
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(90,90);return t}catch(e){return null}})();
 const groundMat=new THREE.MeshPhongMaterial({color:0x2a3320,map:groundTex||null,specular:0x5a6470,shininess:45});
-const ground=new THREE.Mesh(new THREE.CircleGeometry(340,32),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.2;scene.add(ground);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(340,32),groundMat);ground.receiveShadow=true;ground.rotation.x=-Math.PI/2;ground.position.y=-.2;scene.add(ground);
 let propsMesh=null,propsFor='';
 function buildProps(T){
  if(propsMesh){scene.remove(propsMesh);for(const k of['lit','glow'])if(propsMesh.userData[k])propsMesh.userData[k].geometry.dispose()}
@@ -83,7 +83,7 @@ function buildProps(T){
   if(T.tr&&i%3===0)p.push(cyl(.12*s,.16*s,1.2*s,5,0x0a0705,x,.4*s,z),cone(.95*s,2.3*s,6,dk(T.tr),x,2.0*s,z),cone(.66*s,1.8*s,6,dk(T.tr),x,3.1*s,z));
   else p.push(oct(.9*s,dk(T.rock),x,.25*s-.1,z,{s:[1.25,.6,1],r:[0,hash(i)*3,0]}));
  }
- propsMesh=mkMesh(merge(p),2);scene.add(propsMesh);propsFor=T.id;
+ propsMesh=mkMesh(merge(p,1),2);scene.add(propsMesh);propsFor=T.id;
 }
 function setLandTheme(){const T=landT();if(propsFor!==T.id){groundMat.color.setHex(dk(T.gr));buildProps(T)}}
 function sectionMesh(sx,sz){
@@ -96,5 +96,5 @@ function sectionMesh(sx,sz){
   if(i<4)p.push(box(.14+hash(sd+i)*.16,.09,.14+hash(sd+i+4)*.14,dk(T.rock),x,.05,z,{r:[0,hash(sd+i*5)*3,0]}));
   else p.push(cone(.06,.2+hash(sd+i)*.12,4,tuft,x,.12,z));
  }
- const g=mkMesh(merge(p),2);g.position.set(sx*SW,0,sz*SW);return g;
+ const g=mkMesh(merge(p,1),2);g.position.set(sx*SW,0,sz*SW);return g;
 }
