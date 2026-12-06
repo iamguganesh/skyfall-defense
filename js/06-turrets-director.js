@@ -107,7 +107,7 @@ function updRepairTower(s,dt){
  if(s.bt<=0){s.bt=.2;beam(s.x,s.y+(s.hy||1.4)+.1,s.z,j.x,1,j.z,0x5dff9a,.07+.06*Math.min(1,s.rp/repTime(s)),.14)}
  if(s.rp>=repTime(s)){
   G.credits-=c;j.hp=j.maxhp;G.noRep=0;s.rp=0;s.rj=null;
-  puff(j.x,1,j.z,10,3,GN,.6,.6,0,2);ringFx(j.x,.3,j.z,j.w*2,0x5dff9a,.5,1);sfx('good');
+  puff(j.x,1,j.z,10,3,GN,.6,.6,0,2);ringFx(j.x,.3,j.z,j.w*2,0x5dff9a,.5,1);sfx('good');radio('fixed',{n:ST[j.t].n});
  }
 }
 /* ---------- slow tick: power, radar, boosters, stealth, challenges ---------- */
@@ -176,18 +176,18 @@ function announce(list,b){
  else msg='Unknown flying object detected';
  if(G.storm<=0&&G.radAcc>=.08&&G.radAcc<.2)msg+=' ('+bearName(Math.atan2(Math.sin(b),-Math.cos(b)))+')';
  if(cnt.bos||cnt.spc)cls='w';
- note(msg,cls);sfx('blip');
+ note(msg,cls);sfx('blip');radioSpawn(list,b);
 }
 function startEvent(){
  const t=G.t,pool=[['storm',3,60],['heavy',2.5,120],['meteor',3,90],['visitor',1.8,150],['stealth',2,180]].filter(e=>t>=e[2]&&e[0]!==G.evLast);
  if(!pool.length){G.evNext=20;return}
  let r=Math.random()*pool.reduce((s,e)=>s+e[1],0),id=pool[0][0];for(const e of pool){r-=e[1];if(r<=0){id=e[0];break}}
  G.evLast=id;G.evNext=clamp(80-t/12,45,80)*rnd(.85,1.2);
- if(id==='storm'){G.storm=25;note('ELECTRONIC STORM: radar degraded','w');toast('ELECTRONIC STORM');sfx('alarm')}
- else if(id==='heavy'){toast('HEAVY INVASION');note('HEAVY INVASION: multiple directions','d');const b=rnd(0,TAU),n=ri(2,3);for(let i=0;i<n;i++)spawnGroup(.8,b+i*TAU/n);sfx('alarm')}
- else if(id==='meteor'){G.meteor=14;G.mT=0;toast('METEOR SHOWER');note('METEOR SHOWER: debris incoming','w');sfx('alarm')}
- else if(id==='visitor'){toast('UNKNOWN VISITOR');note('Unknown advanced vessel entering airspace','v');const a=rnd(0,TAU);spawnEnemy('spc',Math.sin(a)*90+G.cc.x,Math.cos(a)*90+G.cc.z,null,{visitor:true,hpm:1.4});sfx('alarm')}
- else{toast('STEALTH INVASION');note('STEALTH INVASION: cloaked contacts','w');spawnGroup(1,undefined,Array(ri(3,5)).fill('ste'));sfx('alarm')}
+ if(id==='storm'){G.storm=25;note('ELECTRONIC STORM: radar degraded','w');toast('ELECTRONIC STORM');radio('ev_storm',null,2);sfx('alarm')}
+ else if(id==='heavy'){toast('HEAVY INVASION');radio('ev_heavy',null,2);note('HEAVY INVASION: multiple directions','d');const b=rnd(0,TAU),n=ri(2,3);for(let i=0;i<n;i++)spawnGroup(.8,b+i*TAU/n);sfx('alarm')}
+ else if(id==='meteor'){G.meteor=14;G.mT=0;toast('METEOR SHOWER');radio('ev_meteor',null,2);note('METEOR SHOWER: debris incoming','w');sfx('alarm')}
+ else if(id==='visitor'){toast('UNKNOWN VISITOR');radio('ev_visitor',null,2);note('Unknown advanced vessel entering airspace','v');const a=rnd(0,TAU);spawnEnemy('spc',Math.sin(a)*90+G.cc.x,Math.cos(a)*90+G.cc.z,null,{visitor:true,hpm:1.4});sfx('alarm')}
+ else{toast('STEALTH INVASION');radio('ev_stealth',null,2);note('STEALTH INVASION: cloaked contacts','w');spawnGroup(1,undefined,Array(ri(3,5)).fill('ste'));sfx('alarm')}
 }
 function updMeteors(dt){
  if(G.meteor<=0)return;
@@ -253,11 +253,11 @@ function lampPass(){
   if(e.k==='spc')for(let i=0;i<8;i++){const a=e.yaw+e.spin+i*Math.PI/4;lampAdd(e.x+Math.sin(a)*2.3,e.y-.1,e.z+Math.cos(a)*2.3,i%2?0xffffff:0x40ffb0,1.1,fl)}
  }
  for(const s of G.S){
-  if(s.t==='cc')lampAdd(s.x,3.3,s.z,0xff4d6a,1.8,Math.sin(tm*2.4)>0?1:.15);
-  else if(s.t==='rad')lampAdd(s.x,1.35,s.z,0xe8eef6,1,Math.sin(tm*3+s.x)>0?1:.2);
-  else if(s.t==='pow')lampAdd(s.x,1.25,s.z,0xffb53d,1,.8);
-  else if(s.t==='rpt')lampAdd(s.x,1.95,s.z,0x5dff9a,1,s.rj?(Math.sin(tm*14)>0?1:.3):.7);
-  else if(s.t==='tes')lampAdd(s.x,2.2,s.z,0xdce8f6,1.3,Math.sin(tm*11+s.x)>.2?1:.35);
+  if(s.t==='cc')lampAdd(s.x,s.y+3.3,s.z,0xff4d6a,1.8,Math.sin(tm*2.4)>0?1:.15);
+  else if(s.t==='rad')lampAdd(s.x,s.y+1.35,s.z,0xe8eef6,1,Math.sin(tm*3+s.x)>0?1:.2);
+  else if(s.t==='pow')lampAdd(s.x,s.y+1.25,s.z,0xffb53d,1,.8);
+  else if(s.t==='rpt')lampAdd(s.x,s.y+1.95,s.z,0x5dff9a,1,s.rj?(Math.sin(tm*14)>0?1:.3):.7);
+  else if(s.t==='tes')lampAdd(s.x,s.y+2.2,s.z,0xdce8f6,1.3,Math.sin(tm*11+s.x)>.2?1:.35);
  }
  lampGeo.setDrawRange(0,LA.n);lampGeo.attributes.position.needsUpdate=true;lampGeo.attributes.aC.needsUpdate=true;lampGeo.attributes.aS.needsUpdate=true;
 }
@@ -286,7 +286,7 @@ function step(dt){
     if(s.v==='s_guard'){s.gCD-=dt;if(s.gT>0)s.gT-=dt;else if(s.gCD<=0&&G.E.length){s.gT=3;s.gCD=18;note('Guardian field active','v')}}
     sd.visible=!s.down;sd.material.opacity=.07+.16*(s.sh/s.shMax)+s.flash*.3+(s.gT>0?.25:0);s.flash=Math.max(0,s.flash-dt*2);sd.rotation.y+=dt*.1;
    }
-   if(!G.demo&&s.hp<s.maxhp*.5&&Math.random()<dt*(s.hp<s.maxhp*.25?10:4))puff(s.x,1,s.z,1,1,s.hp<s.maxhp*.25?0xff6a3a:0x556070,.9,.9,-1.5,1.2);
+   if(!G.demo&&s.hp<s.maxhp*.5&&Math.random()<dt*(s.hp<s.maxhp*.25?10:4))puff(s.x,s.y+1,s.z,1,1,s.hp<s.maxhp*.25?0xff6a3a:0x556070,.9,.9,-1.5,1.2);
   }
   for(let i=G.E.length-1;i>=0;i--)updEnemy(G.E[i],dt);
   director(dt);

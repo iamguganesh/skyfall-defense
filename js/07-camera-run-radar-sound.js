@@ -71,6 +71,109 @@ function musTick(){
 }
 function musicStart(){if(musOn)return;musOn=1;musT=AC.currentTime+.1;setInterval(musTick,120)}
 document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidden)AC.suspend();else AC.resume()});
+/* ---------- commander radio: urgent voice lines + subtitles + radio squelch ---------- */
+const BEARSAY={N:'north',NE:'north-east',E:'east',SE:'south-east',S:'south',SW:'south-west',W:'west',NW:'north-west'};
+const RADIO={
+ start:['Commander online. Hostiles inbound. Build now, build fast!','All stations, this is command. Contacts on the scope. Get those turrets up, move!','They are coming. No time to waste! Place your defenses!'],
+ e_hel:['Rotors, {b}! {n} choppers, brace, brace!','Helicopters inbound from the {b}! Tighten up, move!','{n} gunships, {b}! Weapons hot, now!','Choppers on the scope, {b}. They are closing fast!'],
+ e_fig:['Fast movers, {b}! Seconds out, eyes up!','Fighters from the {b}! They are on us, fire at will!','{n} jets inbound {b}, high speed! Get ready!'],
+ e_bom:['Bombers, {b}! Protect the core, protect the generator!','Heavy bombers inbound from the {b}! Do not let them drop!','Bomb run from the {b}! Shoot them down, now!'],
+ e_ste:['Stealth contacts, {b}! They are cloaked, get radar up!','Ghosts on the scope, {b}! I can barely see them!','Cloaked craft, {b}! Light them up before they hit us!'],
+ e_spc:['Unknown craft, {b}! Not ours! Open fire, all turrets!','Alien contact from the {b}! This is not a drill!','Energy signature, {b}! It is not human, hit it hard!'],
+ e_drn:['Drone swarm, {b}! Kamikazes, shoot them down!','Swarm inbound from the {b}! They are diving, flak, now!','{n} suicide drones, {b}! Do not let them reach the buildings!'],
+ e_dsr:['Disruptor, {b}! EMP coming, kill it first!','Jammer craft from the {b}! It will shut your turrets down, take it out!'],
+ e_zep:['Siege airship, {b}! Heavy shells incoming, break it apart!','Artillery airship from the {b}! It outranges you, hit it with everything!'],
+ e_bos:['Colossus, {b}! All hands, all weapons! This is the big one!','Carrier on the scope, {b}! Everything you have, fire, fire, fire!','Massive vessel from the {b}! Hold the line, do not break!'],
+ vague:['Contact! Something fast inbound, I cannot read it!','Signals on the scope, unclear! Stay sharp!','Unknown contact closing! Get ready!'],
+ vague_b:['Contact, {b}! Cannot identify it, brace!','Something inbound from the {b}! Stand by!'],
+ storm_scan:['Storm static! The scope is jammed, I am blind out here!','Interference! Radar is scrambled, trust your eyes!'],
+ ev_storm:['Electronic storm rolling in! Radar is degraded, rely on your eyes!','Static everywhere! We are half blind, keep firing!'],
+ ev_heavy:['Heavy invasion! They are coming from every direction, hold the line!','Multiple formations, multiple bearings! Full assault, move!'],
+ ev_meteor:['Meteor shower! Take cover, debris inbound!','Rocks falling out of the sky! Keep the defenses tight!'],
+ ev_visitor:['Unknown vessel in our airspace! Advanced tech, do not let it close!','Something big and quiet just entered the sector! Eyes on it!'],
+ ev_stealth:['Stealth wave! They are cloaked, radar up, now!','Cloaked contacts everywhere! Find them before they hit!'],
+ core_hit:['Core under fire! Protect it!','They are hitting the core! Push them back!','Core taking damage! Kill them, now!'],
+ core_crit:['Core critical! Repair it or we are finished!','Core is failing! Repair, repair, repair!','We cannot take another hit on the core! Fix it, now!'],
+ hurt:['{n} is damaged! Repair it before it drops!','Armor failing on the {n}! Patch it up, quick!','The {n} is hurting! Get a repair on it, now!','{n} will not last! Repair it!'],
+ lost_struct:['We lost the {n}! Rebuild, fast!','{n} is gone! Fill that gap, now!','Defense down! They are breaking through, plug that hole!','{n} destroyed! Replace it, move!'],
+ fixed:['{n} patched. Back in the fight!','Repairs done on the {n}. Keep firing!','{n} is holding. Do not let up!'],
+ fix_all:['Emergency repairs! All stations patched, move on!'],
+ shield_down:['Shield is down! Cover is gone!','Shield overloaded! They are through, hit them hard!'],
+ emp:['EMP hit! Turrets offline for three seconds, hold on!','Disruptor pulse! Defenses are dark, hang tight!'],
+ kill:['Target down! Next!','Splash one! Keep firing!','Got him! Do not stop!','That is a kill! Reload, reload!','Scratch one! Stay on them!'],
+ streak:['{k} down! Keep the pressure on!','{k} confirmed kills! Do not slow down!','Good shooting, {k} down! More coming!'],
+ big_kill:['Heavy target destroyed! Now the rest!','Big one is down! Keep firing!','That one is finished! Stay on guard!'],
+ boss_down:['Colossus destroyed! Do not relax, more are coming!','The big one is down! Rebuild, they will be back harder!'],
+ clear:['Sky is clear... for now. Rebuild, upgrade, they are coming back!','Scope is clear. Use the quiet, fix everything, fast!'],
+ land:['{k} secured! Dig in, build it up, quick!','New ground, {k}! Fortify it, move!'],
+ lost:['Core breached! Mayday, mayday! We are going down!','The core is gone! All stations, we have lost the base!','They broke through! It is over, base lost, base lost!','Core destroyed! No, no, no... we have lost everything!']
+};
+const RADCD={kill:7000,streak:3000,hurt:4500,core_hit:9000,core_crit:9000,clear:20000,big_kill:5000,fixed:3500};
+let cmT=0,radPrio=0,radBox=null,radTxt=null,radHide=0,radVoice=null;const radLast={},radKT={};
+function radUI(){
+ if(radBox)return;
+ const st=document.createElement('style');
+ st.textContent='#cmdr{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);transform:translateX(-50%);max-width:90vw;width:max-content;padding:7px 14px 7px 10px;background:rgba(22,6,8,.84);border-left:3px solid #ff5a4a;color:#ffd9c9;font:700 13px/1.25 "Courier New",monospace;letter-spacing:.03em;text-transform:uppercase;pointer-events:none;opacity:0;transition:opacity .15s;z-index:6;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%)}#cmdr.on{opacity:1}#cmdr b{color:#ff9d4a;margin-right:8px;font-size:11px}#cmdr i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff3b3b;margin-right:6px;animation:cmb .5s infinite alternate}@keyframes cmb{to{opacity:.2}}';
+ document.head.appendChild(st);
+ radBox=document.createElement('div');radBox.id='cmdr';radBox.innerHTML='<i></i><b>CMDR</b><span></span>';radTxt=radBox.lastChild;document.body.appendChild(radBox);
+}
+function radPick(){
+ try{
+  const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(!vs.length)return null;
+  return vs.find(v=>/daniel|david|alex|fred|george|mark|male|guy|james|ryan/i.test(v.name))||vs.find(v=>/en-(US|GB)/i.test(v.lang))||vs[0];
+ }catch(e){return null}
+}
+function radSquelch(on){
+ if(!AC||AC.state!=='running'||!SV.snd)return;
+ try{noise(on?.07:.05,.05,on?6000:4000,on?9000:7000);tone('square',on?1900:1300,on?1100:800,.04,.025)}catch(e){}
+}
+function radSpeak(t,prio){
+ if(!SV.snd||SV.cmd===0||!('speechSynthesis' in window))return;
+ try{
+  const ss=speechSynthesis;if(ss.speaking||ss.pending)ss.cancel();
+  const u=new SpeechSynthesisUtterance(t);u.rate=1.4;u.pitch=.6;u.volume=1;
+  if(!radVoice)radVoice=radPick();if(radVoice){u.voice=radVoice;u.lang=radVoice.lang}else u.lang='en-US';
+  u.onstart=()=>radSquelch(true);u.onend=()=>radSquelch(false);
+  ss.speak(u);
+ }catch(e){}
+}
+function radSay(t,prio){
+ radUI();radTxt.textContent=t;radBox.classList.add('on');
+ const ms=Math.max(2300,t.length*72);cmT=performance.now()+ms*.8;radPrio=prio;
+ clearTimeout(radHide);radHide=setTimeout(()=>radBox.classList.remove('on'),ms+400);
+ radSpeak(t,prio);
+}
+function radio(key,v,prio){
+ if(G.demo||G.mode!=='play')return;
+ const pool=RADIO[key];if(!pool)return;prio=prio||1;
+ const now=performance.now();
+ if(now<cmT&&prio<=radPrio)return;
+ if(radKT[key]&&now-radKT[key]<(RADCD[key]||0)&&prio<3)return;
+ radKT[key]=now;
+ let t;do{t=pool[Math.floor(Math.random()*pool.length)]}while(pool.length>1&&t===radLast[key]);radLast[key]=t;
+ radSay(t.replace(/\{(\w+)\}/g,(m,k)=>v&&v[k]!==undefined?v[k]:''),prio);
+}
+function radioSpawn(list,b){
+ const cnt={};for(const k of list)cnt[k]=(cnt[k]||0)+1;
+ if(G.storm>0){radio('storm_scan',null,1);return}
+ const bs=BEARSAY[bearName(Math.atan2(Math.sin(b),-Math.cos(b)))];
+ if(G.radAcc>=.2){for(const k of['bos','zep','spc','dsr','bom','ste','drn','fig','hel'])if(cnt[k]){radio('e_'+k,{b:bs,n:cnt[k]},k==='bos'?3:1);return}}
+ else if(G.radAcc>=.08)radio('vague_b',{b:bs},1);
+ else radio('vague',null,1);
+}
+function radioHurt(s){
+ if(s.t==='cc'){if(s.hp<s.maxhp*.3)radio('core_crit',null,3);else radio('core_hit',null,2);return}
+ const r=s.hp/s.maxhp;
+ if(r<.4&&!s.warnR){s.warnR=1;radio('hurt',{n:ST[s.t].n},2)}else if(r>.65)s.warnR=0;
+}
+function radioKill(e){
+ if(e.k==='bos'){radio('boss_down',null,3);return}
+ if(e.def.r>2.5)radio('big_kill',null,2);
+ else if(G.kills%6===0)radio('streak',{k:G.kills},1);
+ else if(Math.random()<.35)radio('kill',null,1);
+ if(!G.E.some(x=>x!==e&&x.alive))radio('clear',null,1);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)try{speechSynthesis.cancel()}catch(e){}});
 /* ---------- camera: instant-feeling SKY / BASE switch ---------- */
 const CAM={mode:'home',yaw:0,pitch:.6,yv:0,drag:false,cell:null,t:1,fp:new THREE.Vector3(),fq:new THREE.Quaternion(),tp:new THREE.Vector3(),tq:new THREE.Quaternion(),ha:0};
 const _lm=new THREE.Matrix4(),_eu=new THREE.Euler(0,0,0,'YXZ');
@@ -134,10 +237,11 @@ function clearWorld(){
 }
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function newRun(demo){
- clearWorld();
+ clearWorld();TSEED=(Math.random()*997|0)+1;
  Object.assign(G,{t:0,score:0,kills:0,earned:0,losses:0,dome:0,boss:0,storm:0,meteor:0,mT:0,pf:1,gen:6,use:0,radR:38,radAcc:0,radLv:0,dealt:{k:0,m:0,e:0},adapt:{k:0,m:0,e:0},ab:{dome:0,emp:0,strike:0,fix:0},armed:false,
   evLast:'',evNext:70,next:demo?2:6,bossNext:330,minute:0,adNext:150,chP:{},chDone:{},noRep:0,noLoss:0,bestStreak:0,strong:{hp:0,n:'None'},newBP:[],stageMax:1,bossKills:0,rpGain:0,sel:null,place:null,tab:0,expand:false,paused:false,demo});
  const un=CH.filter(c=>!SV.chal[c.id]),dn=CH.filter(c=>SV.chal[c.id]);G.ch=shuffle(un).concat(shuffle(dn)).slice(0,3).map(c=>c.id);
+ PROT.clear();for(const [t,i,j] of[['cc',-1,-1],['gat',1,-1],['las',-3,-1],['mis',-1,1],['flak',1,1],['can',-3,1]]){const w=t==='cc'?2:ST[t].w;for(let a=0;a<w;a++)for(let b=0;b<w;b++)PROT.add((i+a)+','+(j+b))}
  addSection(0,0,true);G.cc=addStruct('cc',null,-1,-1,1,true);addStruct('gat',null,1,-1,1,true);
  if(demo){addStruct('las',null,-3,-1,2,true);addStruct('mis',null,-1,1,2,true);addStruct('flak',null,1,1,1,true);addStruct('can',null,-3,1,1,true)}
  G.credits=demo?0:150+30*tech('start');
@@ -148,7 +252,7 @@ function startRun(){
  audioInit();newRun(false);G.mode='play';CAM.mode='x';setCam('base');
  show('hud',1);show('home',0);show('result',0);show('pause',0);show('modal',0);refreshPanels();updHUD(true);
  if(SV.runs===0){toast('Pick a turret card, tap land to place it');setTimeout(()=>toast('Tap SKY MODE to watch the fight'),2400)}
- sfx('good');
+ sfx('good');setTimeout(()=>radio('start',null,2),900);
 }
 function goHome(){
  newRun(true);G.mode='home';CAM.mode='x';setCam('home');
@@ -156,7 +260,7 @@ function goHome(){
 }
 function endRun(){
  if(G.demo||G.mode!=='play')return;
- G.mode='over';const c=G.cc;
+ G.mode='over';const c=G.cc;radSay(RADIO.lost[Math.floor(Math.random()*RADIO.lost.length)],4);
  for(let i=0;i<8;i++)puff(c.x+rnd(-1,1),rnd(.5,3),c.z+rnd(-1,1),20,8,AM,1.4,1.2,2);sfx('bigboom');
  const stage=stageOf(G.secs.size),rp=Math.floor(G.score/150)+Math.floor(G.kills*.15)+Math.floor(G.t/20)+stage*3+G.bossKills*10;
  const R=SV.rec,nw={};

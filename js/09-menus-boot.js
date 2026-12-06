@@ -59,6 +59,7 @@ const MB={
  set(){
   return`<div class="li"><div class="t"><b>Sound</b><span>Effects and alerts</span></div><button class="btn p" data-buy="s:snd">${SV.snd?'ON':'OFF'}</button></div>
   <div class="li"><div class="t"><b>Music</b><span>Sci-fi background music</span></div><button class="btn p" data-buy="s:mus">${SV.mus===0?'OFF':'ON'}</button></div>
+  <div class="li"><div class="t"><b>Commander voice</b><span>Spoken radio warnings (subtitles always show)</span></div><button class="btn p" data-buy="s:cmd">${SV.cmd===0?'OFF':'ON'}</button></div>
   <div class="li"><div class="t"><b>Graphics</b><span>Lower is smoother on older phones</span></div><button class="btn p" data-buy="s:q">${['LOW','MEDIUM','HIGH'][QL]}</button></div>
   <div class="li"><div class="t"><b>Battery saver</b><span>30 FPS uses less power and heat on weak phones</span></div><button class="btn p" data-buy="s:fps">${SV.fps?'30 FPS':'60 FPS'}</button></div>
   <div class="li"><div class="t"><b>How to play</b><span>Quick guide to the game</span></div><button class="btn p" data-buy="s:how">OPEN</button></div>
@@ -80,6 +81,7 @@ $('mbody').addEventListener('click',e=>{
  else if(k==='s'){
   if(id==='snd'){SV.snd=SV.snd?0:1}
   else if(id==='mus'){SV.mus=SV.mus===0?1:0}
+  else if(id==='cmd'){SV.cmd=SV.cmd===0?1:0;if(SV.cmd===0)try{speechSynthesis.cancel()}catch(e){}}
   else if(id==='q'){QL=(QL+1)%3;SV.q=QL;SV.qSet=1;applyQ()}
   else if(id==='fps'){SV.fps=SV.fps?0:1}
   else if(id==='how'){save();openModal('how');return}

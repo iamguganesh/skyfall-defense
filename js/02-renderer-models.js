@@ -121,13 +121,15 @@ function buildEnv(){
 }
 /* enemy lights that really light (and glint off) the defenses: a few point lights follow the closest enemies, plus one flash light for explosions and muzzle flashes */
 moon.shadow.mapSize.set(1024,1024);{const sc=moon.shadow.camera;sc.left=-30;sc.right=30;sc.top=30;sc.bottom=-30;sc.near=20;sc.far=150;moon.shadow.bias=-.0006;moon.shadow.normalBias=.03}
+const matTerrain=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:false,specular:0x5a6470,shininess:30});
+detailize(matTerrain,texLand,'.42','.8',true);
 detailize(matMetal,texMetal,'.55','.85',true);detailize(matLand,texLand,'.42','.8',true);detailize(matLit,texMetal,'.3','.7',false);
 const ELIGHTS=[0,1,2,3].map(()=>new THREE.PointLight(0xffffff,0,48,1.6));let eLcount=3;
 function applyLights(){
  for(const l of ELIGHTS)scene.remove(l);
  renderer.shadowMap.enabled=QL>=2;renderer.shadowMap.type=THREE.PCFSoftShadowMap;moon.castShadow=QL>=2;
  eLcount=[2,3,4][QL];for(let i=0;i<eLcount;i++)scene.add(ELIGHTS[i]);
- for(const m of[matMetal,matLand,matLit])m.needsUpdate=true;
+ for(const m of[matMetal,matLand,matLit,matTerrain])m.needsUpdate=true;
 }
 const mkMesh=(m,metal)=>{
  const g=new THREE.Group();

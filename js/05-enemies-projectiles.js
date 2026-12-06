@@ -7,14 +7,14 @@ function dmgStruct(s,d,x,y,z){
   if(h.t!=='shd'||h.down)continue;
   const dx=h.x-s.x,dz=h.z-s.z;if(dx*dx+dz*dz>h.R*h.R)continue;
   if(h.gT>0){h.flash=1;return}
-  h.sh-=d;h.flash=1;h.reg=3;if(h.sh<=0){h.sh=0;h.down=1;note('Shield overloaded','w')}return;
+  h.sh-=d;h.flash=1;h.reg=3;if(h.sh<=0){h.sh=0;h.down=1;note('Shield overloaded','w');radio('shield_down',null,2)}return;
  }
- s.hp-=d;s.flash=.15;
+ s.hp-=d;s.flash=.15;radioHurt(s);
  if(s.t==='cc'){G.shake=Math.max(G.shake,.2);flashScreen()}
  if(x!==undefined)puff(x,y,z,4,4,AM,.45,.3,6);
  if(s.hp<=0){
   if(s.t==='cc'){s.hp=0;endRun();return}
-  G.losses++;G.noLoss=0;addShake(s.x,s.z,.35);note(ST[s.t].n+' destroyed','d');removeStruct(s,true);
+  G.losses++;G.noLoss=0;addShake(s.x,s.z,.35);note(ST[s.t].n+' destroyed','d');radio('lost_struct',{n:ST[s.t].n},2);removeStruct(s,true);
  }
 }
 /* ---------- enemies ---------- */
@@ -77,7 +77,7 @@ const eDmg=e=>e.def.dmg*(G.demo?1:1+Math.min(G.t/900,.5));
 function eFire(e,t,mul,col,spd){
  if(!t)return;
  e.rev=1.2;
- const dx=t.x-e.x,dy=.7-e.y,dz=t.z-e.z,d=Math.hypot(dx,dy,dz)||1,sp=spd||26;
+ const dx=t.x-e.x,dy=(t.y||0)+.7-e.y,dz=t.z-e.z,d=Math.hypot(dx,dy,dz)||1,sp=spd||26;
  shoot({kind:'bolt',team:1,x:e.x,y:e.y,z:e.z,vx:dx/d*sp,vy:dy/d*sp,vz:dz/d*sp,life:d/sp+.3,dmg:eDmg(e)*(mul||1),col:col||0xff6a4d,tgt:t});
  sfx('eshot');
 }
@@ -133,9 +133,9 @@ function updEnemy(e,dt){
     e.shCD-=dt;if(e.shCD<=0){e.shT=2.2;e.shCD=9}
     e.spin+=dt*2;break;}
    case'kami':{
-    steer(e,T.x,T.z,hd<24?lerpN(e.alt,1.1,1-hd/24):e.alt,3.4,sp,dt);
-    if(hd<20)e.y+=(1-e.y)*Math.min(1,dt*3.5);
-    if(hd<2.4&&e.y<4.5)kamiBoom(e,T);
+    steer(e,T.x,T.z,hd<24?lerpN(e.alt,(T.y||0)+1.1,1-hd/24):e.alt,3.4,sp,dt);
+    if(hd<20)e.y+=((T.y||0)+1-e.y)*Math.min(1,dt*3.5);
+    if(hd<2.4&&e.y<(T.y||0)+4.5)kamiBoom(e,T);
     else if(e.tm>16){e.tgt=null;e.tm=0}
     break;}
    case'disrupt':{
@@ -192,12 +192,12 @@ function kamiBoom(e,T){
  e.suic=1;
  flashLight(e.x,e.y,e.z,0xffa050,1.6);puff(e.x,e.y,e.z,12,5,AM,.8,.5,2);puff(e.x,e.y,e.z,5,3,WH,1,.2);ringFx(e.x,e.y,e.z,5,0xffc46a,.35);sfx('boom');
  const D=eDmg(e);
- for(const s of G.S.slice()){const q=Math.hypot(s.x-e.x,s.z-e.z);if(q<2.6)dmgStruct(s,q<1.8?D:D*.5,s.x,1,s.z)}
+ for(const s of G.S.slice()){const q=Math.hypot(s.x-e.x,s.z-e.z);if(q<2.6)dmgStruct(s,q<1.8?D:D*.5,s.x,s.y+1,s.z)}
  killEnemy(e);
 }
 /* siege airship: lobs artillery shells from far away */
 function lob(e,B,dmg){
- const D=Math.hypot(B.x-e.x,B.z-e.z),t=Math.max(.9,D/20),g=22,vy=(.5-e.y+.5*g*t*t)/t;
+ const D=Math.hypot(B.x-e.x,B.z-e.z),t=Math.max(.9,D/20),g=22,vy=((B.y||0)+.5-e.y+.5*g*t*t)/t;
  shoot({kind:'bomb',team:1,x:e.x,y:e.y-1.5,z:e.z,vx:(B.x-e.x)/t,vy,vz:(B.z-e.z)/t,grav:g,life:t+.8,dmg,splash:3,col:0xffb53d});
  puff(e.x,e.y-1.5,e.z,3,2,0xffaa77,.9,.3);
 }
@@ -206,7 +206,7 @@ function empPulse(e){
  let n=0;
  for(const s of G.S){if((ST[s.t].dmg>0||s.t==='rpt')&&Math.hypot(s.x-e.x,s.z-e.z)<14){s.emp=2.8;n++}}
  ringFx(e.x,e.y,e.z,28,0xff4dd2,.7);flashLight(e.x,e.y,e.z,0xff4dd2,2.2);
- if(n){note('EMP pulse: '+n+' defense'+(n>1?'s':'')+' offline for 3 s','w');sfx('alarm')}
+ if(n){note('EMP pulse: '+n+' defense'+(n>1?'s':'')+' offline for 3 s','w');sfx('alarm');radio('emp',null,2)}
 }
 const lerpN=(a,b,t)=>a+(b-a)*clamp(t,0,1);
 function hitEnemy(e,dmg,dt,src,ab){
@@ -233,7 +233,7 @@ function killEnemy(e){
  puff(e.x,e.y,e.z,8,5,AM,.9,.5,3);puff(e.x,e.y,e.z,d.r>2.5?24:9,d.r>2.5?14:9,0xffd9a0,.26,.9,14,3);ringFx(e.x,e.y,e.z,d.r*2.4,0xffc46a,.4);sfx(d.r>2.5?'bigboom':'boom');addShake(e.x,e.z,d.r>2.5?.5:.05);
  if(e.suic){e.suic=0;e.wt=e.wm=.05;if(e.grp)e.grp.alive--;return}
  if(G.demo)return;
- G.kills++;addScore(d.sc*(e.visitor?2:1));
+ G.kills++;radioKill(e);addScore(d.sc*(e.visitor?2:1));
  const cr=Math.round(d.cr*(1+.05*tech('logi'))*(e.visitor?3:1));G.credits+=cr;G.earned+=cr;
  if(e.lastS==='gat')G.chP.gatK=(G.chP.gatK||0)+1;
  if(e.lastDT==='e')G.chP.engK=(G.chP.engK||0)+1;
@@ -295,15 +295,15 @@ function updProj(dt){
     else{hitEnemy(hit,p.dmg,p.dt,p.src,p.ab);puff(p.x,p.y,p.z,3,3,p.col,.4,.25)}
     p.a=0;continue;
    }
-   if(p.y<0.1||p.life<=0){if(p.splash&&p.y<5)blast(p.x,Math.max(p.y,.3),p.z,p.splash,p.dmg,p.dt,p.src,p.ab);p.a=0;continue}
+   if(p.y<terrH(p.x,p.z)+.1||p.life<=0){if(p.splash&&p.y<5)blast(p.x,Math.max(p.y,.3),p.z,p.splash,p.dmg,p.dt,p.src,p.ab);p.a=0;continue}
   }else{
    if(p.grav)p.vy-=p.grav*dt;
    p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
    if(p.kind==='bomb'){
     if(p.mark&&Math.random()<dt*14)puff(p.tx,.2,p.tz,1,.3,RD,1,.25);
-    if(p.y<=.25){
+    if(p.y<=terrH(p.x,p.z)+.25){
      flashLight(p.x,.8,p.z,0xff9a4d,2);puff(p.x,.4,p.z,16,5,AM,.9,.6,2);puff(p.x,.4,p.z,8,3,0x666677,1.3,1,-1);sfx('boom');
-     for(const s of G.S.slice())if(Math.hypot(s.x-p.x,s.z-p.z)<p.splash+.5)dmgStruct(s,p.dmg,s.x,1,s.z);
+     for(const s of G.S.slice())if(Math.hypot(s.x-p.x,s.z-p.z)<p.splash+.5)dmgStruct(s,p.dmg,s.x,s.y+1,s.z);
      p.a=0;continue;
     }
    }else{

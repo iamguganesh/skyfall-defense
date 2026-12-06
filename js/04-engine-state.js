@@ -108,6 +108,7 @@ function stats(s){
  const b=ST[s.t],v=s.v?VAR[s.v]:null,L=s.lvl-1;
  const o={dmg:b.dmg*(1+.28*L),rate:b.rate*(v&&v.rate||1),rng:b.rng*(1+.06*L)*(v&&v.rngm||1),hp:b.hp*(1+.2*L)*(1+.05*tech('armor')),dt:v&&v.dt||b.dt};
  o.rng*=1+.04*tech('targ');
+ if(s.y>0)o.rng*=1+Math.min(.18,s.y*.05); /* high ground sees further */
  return o;
 }
 function structCost(t,v){return Math.round(ST[t].cost*(v?VAR[v].cm:1)/5)*5}
@@ -118,14 +119,17 @@ function addSection(sx,sz,silent){
  const k=secKey(sx,sz);if(G.secs.has(k))return;
  const m=sectionMesh(sx,sz);land.add(m);G.secs.set(k,m);rebuildGrid();
  if(!silent){m.position.y=-7;RISE.push({m,t:0})}
- if(!silent){puff(sx*SW,.5,sz*SW,30,6,0xb89c6a,.5,.9,0,3);sfx('exp')}
+ if(!silent){puff(sx*SW,terrH(sx*SW,sz*SW)+.5,sz*SW,30,6,0xb89c6a,.5,.9,0,3);sfx('exp')}
  G.stageMax=Math.max(G.stageMax,stageOf(G.secs.size));
 }
 function rebuildGrid(){
  const pts=[];
  for(const k of G.secs.keys()){
   const [sx,sz]=k.split(',').map(Number),x0=sx*SW-SW/2,z0=sz*SW-SW/2;
-  for(let i=0;i<=SEC;i++){pts.push(x0+i*CELL,0,z0,x0+i*CELL,0,z0+SW,x0,0,z0+i*CELL,x0+SW,0,z0+i*CELL)}
+  const M=SEC*2,hh=CELL/2;
+  for(let i=0;i<=SEC;i++){const x=x0+i*CELL,z=z0+i*CELL;
+   for(let m=0;m<M;m++){const a=z0+m*hh,b=a+hh,c=x0+m*hh,d=c+hh;
+    pts.push(x,terrH(x,a)+.07,a,x,terrH(x,b)+.07,b,c,terrH(c,z)+.07,z,d,terrH(d,z)+.07,z)}}
  }
  gridLines.geometry.dispose();gridLines.geometry=new THREE.BufferGeometry();gridLines.geometry.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
 }
@@ -138,7 +142,8 @@ function rebuildExpand(){
   for(const [dx,dz] of[[1,0],[-1,0],[0,1],[0,-1]]){
    const nx=sx+dx,nz=sz+dz,nk=secKey(nx,nz);
    if(G.secs.has(nk)||seen.has(nk)||Math.abs(nx)>2||Math.abs(nz)>2)continue;seen.add(nk);
-   const m=new THREE.Mesh(new THREE.BoxGeometry(SW-.2,.12,SW-.2),expMat);m.position.set(nx*SW,.06,nz*SW);m.userData.sec=[nx,nz];expandGroup.add(m);
+   const pg=new THREE.PlaneGeometry(SW-.2,SW-.2,8,8);pg.rotateX(-Math.PI/2);const pa=pg.attributes.position;for(let q=0;q<pa.count;q++)pa.setY(q,terrH(pa.getX(q)+nx*SW,pa.getZ(q)+nz*SW)+.14);pg.computeBoundingSphere();
+   const m=new THREE.Mesh(pg,expMat);m.position.set(nx*SW,0,nz*SW);m.userData.sec=[nx,nz];expandGroup.add(m);
   }
  }
 }
@@ -173,12 +178,16 @@ function applyUpg(s){
  if(s.lvl>=2){s.upg=mkMesh(upgGeo(s.w,s.lvl),true);s.mesh.add(s.upg)}
  if(s.head)s.head.scale.setScalar(1+.045*(s.lvl-1));
 }
+/* foundation block: lets a building stand firmly on a slope, a valley floor or a mountain side */
+const FOUN={};
+function foundGeo(w,h){const k=w+'_'+Math.round(h*10);if(FOUN[k])return FOUN[k];const W=w*CELL;return FOUN[k]=merge([box(W*.94,h,W*.94,0x34373c,0,-h/2-.02,0),box(W*.99,.1,W*.99,0x5c6168,0,-.07,0)],1)}
 function addStruct(t,v,i,j,lvl,free){
  const b=ST[t],w=t==='cc'?2:b.w,s={t,v:v||null,i,j,w,lvl:lvl||1,alive:1,cd:rnd(0,.5),pri:0,ang:0,sh:0,shMax:0,flash:0,gT:0,gCD:rnd(4,10),smoke:0,bR:0,bF:0,dead:0};
- const c=cellW(i,j);s.x=c[0]+(w-1)*CELL/2;s.z=c[1]+(w-1)*CELL/2;s.y=0;
+ const c=cellW(i,j);s.x=c[0]+(w-1)*CELL/2;s.z=c[1]+(w-1)*CELL/2;const pad=padInfo(i,j,w);s.y=pad.hi;
  s.scan=0;s.tgs=[];s.tg=null;s.reg=0;s.down=0;s.st=stats(s);s.maxhp=s.st.hp;s.hp=s.maxhp;
- const M=getModel(t);const g=new THREE.Group();g.position.set(s.x,0,s.z);
+ const M=getModel(t);const g=new THREE.Group();g.position.set(s.x,s.y,s.z);
  const bm=mkMesh(M.base,true);g.add(bm);s.mesh=g;
+ if(pad.hi-pad.lo>.06||Math.abs(pad.hi)>.08)g.add(mkMesh(foundGeo(w,pad.hi-pad.lo+.7),2));
  if(M.head){const h=mkMesh(M.head,true);h.position.y=M.hy;h.rotation.order='YXZ';g.add(h);s.head=h;s.hy=M.hy}
  if(t==='shd'){
   const R=stats(s).rng;s.R=R;s.shMax=s.sh=160+60*(s.lvl-1);
@@ -191,7 +200,7 @@ function addStruct(t,v,i,j,lvl,free){
  if(!free&&!G.demo){s.pop=.4;g.scale.setScalar(.01)}
  for(let a=0;a<w;a++)for(let b2=0;b2<w;b2++)G.occ.set((i+a)+','+(j+b2),s);
  G.S.push(s);if(t==='cc')G.cc=s;
- if(!free&&!G.demo){puff(s.x,.6,s.z,16,4,CY,.45,.6,0,2);ringFx(s.x,.25,s.z,w*2.2,CY,.5,1)}
+ if(!free&&!G.demo){puff(s.x,s.y+.6,s.z,16,4,CY,.45,.6,0,2);ringFx(s.x,s.y+.25,s.z,w*2.2,CY,.5,1)}
  return s;
 }
 function removeStruct(s,boom){
@@ -199,5 +208,5 @@ function removeStruct(s,boom){
  for(let a=0;a<s.w;a++)for(let b=0;b<s.w;b++)G.occ.delete((s.i+a)+','+(s.j+b));
  const k=G.S.indexOf(s);if(k>=0)G.S.splice(k,1);
  if(G.sel===s)G.sel=null;
- if(boom){puff(s.x,1,s.z,28,7,AM,.8,.8,4,2);puff(s.x,1,s.z,18,4,0x555566,1.2,1.4,-1,3);sfx('crash');puff(s.x,1,s.z,16,9,0xffd9a0,.26,.9,14,3)}
+ if(boom){puff(s.x,s.y+1,s.z,28,7,AM,.8,.8,4,2);puff(s.x,s.y+1,s.z,18,4,0x555566,1.2,1.4,-1,3);sfx('crash');puff(s.x,s.y+1,s.z,16,9,0xffd9a0,.26,.9,14,3)}
 }
