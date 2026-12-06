@@ -236,6 +236,7 @@ function clearWorld(){
  for(const m of G.secs.values())land.remove(m);G.secs.clear();G.occ.clear();parts.l.fill(0);
 }
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const PROT=new Set();
 function newRun(demo){
  clearWorld();TSEED=(Math.random()*997|0)+1;
  Object.assign(G,{t:0,score:0,kills:0,earned:0,losses:0,dome:0,boss:0,storm:0,meteor:0,mT:0,pf:1,gen:6,use:0,radR:38,radAcc:0,radLv:0,dealt:{k:0,m:0,e:0},adapt:{k:0,m:0,e:0},ab:{dome:0,emp:0,strike:0,fix:0},armed:false,
