@@ -161,10 +161,12 @@ function cvClear(){
 function cvReset(){if(window.manReset)manReset();cvClear();CVS={lv:{a:0,c:0,g:0},t:25,done:0,lost:0};CVroad=null}
 function cvBuildRoad(){
  if(CVroadMesh){scene.remove(CVroadMesh);CVroadMesh.geometry.dispose();CVroadMesh=null}
- const an=hash(TSEED*1.7+3)*TAU,N=26,R0=34,R1=5.6,pts=[];
+ const an=hash(TSEED*1.7+3)*TAU,N=60,R0=34,R1=5.6,pts=[];
  for(let i=0;i<=N;i++){const r=R0+(R1-R0)*i/N;pts.push([Math.sin(an)*r,Math.cos(an)*r,0])}
- for(const p of pts)p[2]=gAt(p[0],p[1]);
- for(let k=0;k<3;k++)for(let i=1;i<N;i++)pts[i][2]=(pts[i-1][2]+pts[i][2]*2+pts[i+1][2])/4;
+ const raw=pts.map(p=>gAt(p[0],p[1]));
+ for(let i=0;i<=N;i++)pts[i][2]=raw[i];
+ for(let k=0;k<4;k++)for(let i=1;i<N;i++)pts[i][2]=(pts[i-1][2]+pts[i][2]*2+pts[i+1][2])/4;
+ for(let i=0;i<=N;i++)pts[i][2]=Math.max(pts[i][2],raw[i]);
  const cum=[0];for(let i=1;i<=N;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
  CVroad={pts,cum,len:cum[N],an};
  const pos=[],col=[],idx=[],nx=Math.cos(an),nz=-Math.sin(an),hw=.62,ac=new THREE.Color(0x14161b),ec=new THREE.Color(0x3a3f47);
@@ -215,6 +217,12 @@ function cvBuild(){
  if(CVgroup){scene.remove(CVgroup)}
  CVgroup=cvModel();scene.add(CVgroup);
 }
+/* true when a building footprint at (x,z) with half-size r would sit on the convoy road */
+function roadHit(x,z,r){
+ if(!CVroad)return false;const P=CVroad.pts,m=r+.95;
+ for(let i=0;i<P.length-1;i++){const ax=P[i][0],az=P[i][1],bx=P[i+1][0],bz=P[i+1][1],dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l2)),px=ax+dx*t-x,pz=az+dz*t-z;if(px*px+pz*pz<m*m)return true}
+ return false;
+}
 function cvLamps(tm){
  if(!CV||!CV.alive)return;
  const sn=Math.sin(CV.yaw),cs=Math.cos(CV.yaw),y=CV.y+.45;
@@ -255,7 +263,7 @@ function updConvoy(dt){
  }
  let k=1;while(k<r.cum.length-1&&r.cum[k]<c.d)k++;
  const f=(c.d-r.cum[k-1])/((r.cum[k]-r.cum[k-1])||1),a=r.pts[k-1],b=r.pts[k];
- c.x=a[0]+(b[0]-a[0])*f;c.z=a[1]+(b[1]-a[1])*f;c.y=a[2]+(b[2]-a[2])*f+.12;
+ c.x=a[0]+(b[0]-a[0])*f;c.z=a[1]+(b[1]-a[1])*f;c.y=Math.max(a[2]+(b[2]-a[2])*f,gAt(c.x,c.z))+.12;
  c.yaw=Math.atan2(b[0]-a[0],b[1]-a[1]);
  if(CVgroup){
   const tp=-Math.atan2(b[2]-a[2],(r.cum[k]-r.cum[k-1])||1);c.pitch=(c.pitch||0)+(tp-(c.pitch||0))*Math.min(1,dt*5);

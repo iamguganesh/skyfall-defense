@@ -80,7 +80,7 @@ const groundTex=(()=>{try{const c=document.createElement('canvas');c.width=c.hei
  for(let i=0;i<40;i++){const px=hash(i*8.3)*256,py=hash(i*5.3+1)*256,rr=1.5+hash(i*3.9)*4;x.fillStyle='rgba(20,18,14,.4)';x.beginPath();x.ellipse(px,py,rr*1.3,rr,hash(i)*3,0,6.3);x.fill();x.fillStyle='rgba(255,255,255,.18)';x.beginPath();x.ellipse(px-.6,py-.6,rr*.8,rr*.6,hash(i)*3,0,6.3);x.fill()}
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(60,60);try{t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())}catch(e){}return t}catch(e){return null}})();
 const groundMat=new THREE.MeshPhongMaterial({color:0x2a3320,map:groundTex||null,specular:0x5a6470,shininess:45,bumpMap:groundTex||null,bumpScale:1.4});
-const GY=-2.4;
+const GY=-1.7;
 const ground=new THREE.Mesh(new THREE.CircleGeometry(340,32),groundMat);ground.receiveShadow=true;ground.rotation.x=-Math.PI/2;ground.position.y=GY;scene.add(ground);
 let propsMesh=null,propsFor='';
 function buildProps(T){
@@ -148,6 +148,7 @@ function terrH(x,z){
  }
  h+=(Math.sin(x*.9+TSEED)*Math.cos(z*.8-TSEED)*.5+Math.sin(x*2.3+z*1.7)*.25)*.1;
  if(h>3.6)h=3.6+(h-3.6)*.35;
+ if(h<-1.2)h=-1.2+(h+1.2)*.3;
  return h*sstep(5.2,9.5,Math.hypot(x,z));
 }
 /* a building sits on a flat pad: its highest ground point, with a foundation block down to the lowest */
@@ -204,12 +205,12 @@ function sectionMesh(sx,sz){
   if(!P(i+1,j))for(let k=0;k<2;k++)walls.push([V(2*i+2,2*j+k),V(2*i+2,2*j+k+1),1,0]);
  }
  /* natural edge: the land eases down into the surrounding earth in a rough embankment (no vertical cliff, no floating slab) */
- const gc=new THREE.Color(groundMat.color).multiplyScalar(.62),acc=new Map();
+ const gc=new THREE.Color(groundMat.color).multiplyScalar(.78),acc=new Map();
  for(const w of walls)for(const v of[w[0],w[1]]){const o=acc.get(v)||[0,0];o[0]+=w[2];o[1]+=w[3];acc.set(v,o)}
  const bot=new Map();
  for(const[v,o]of acc){
   const A=vtop[v],l=Math.hypot(o[0],o[1])||1,r=hash(A[0]*3.1+A[2]*1.3+TSEED);
-  const run=(A[1]-GY+.2)*(1.1+r*.9);
+  const run=Math.min(9,(A[1]-GY+.2)*(2.3+r*1.5));
   bot.set(v,[A[0]+o[0]/l*run+(hash(A[2]*2.7+A[0])-.5)*.6,GY-.03,A[2]+o[1]/l*run+(hash(A[0]*2.1-A[2])-.5)*.6]);
  }
  const tri=(a,b,c,ox,oz)=>{

@@ -234,9 +234,12 @@ function camTarget(){
  for(const k of G.secs.keys()){const [a,b]=k.split(',').map(Number);x0=Math.min(x0,a);x1=Math.max(x1,a);z0=Math.min(z0,b);z1=Math.max(z1,b)}
  const w=(x1-x0+1)*SW+(G.expand?SW*1.6:1.2),h=(z1-z0+1)*SW+(G.expand?SW*1.6:1.2),cx=(x0+x1)/2*SW,cz=(z0+z1)/2*SW;
  const vf=camera.fov*Math.PI/180,hf=2*Math.atan(Math.tan(vf/2)*camera.aspect),pit=.98;
- const dist=(Math.max(w/2/Math.tan(hf/2),h*.62/Math.tan(vf/2))+3)*1.5+4;
- CAM.tp.set(cx,Math.sin(pit)*dist,cz+Math.cos(pit)*dist+dist*.05);
- lookQ(CAM.tp,_v.set(cx,0,cz+dist*(innerHeight/innerWidth>1.5?.1:.04)),CAM.tq);
+ const zt=CAM.zoom==null?1:CAM.zoom;CAM.zs=CAM.zs==null?zt:CAM.zs+(zt-CAM.zs)*.2;
+ const lim=Math.max(w,h)*.55;CAM.px=Math.max(-lim,Math.min(lim,CAM.px||0));CAM.pz=Math.max(-lim,Math.min(lim,CAM.pz||0));
+ CAM.qx=CAM.qx==null?CAM.px:CAM.qx+(CAM.px-CAM.qx)*.25;CAM.qz=CAM.qz==null?CAM.pz:CAM.qz+(CAM.pz-CAM.qz)*.25;
+ const dist=((Math.max(w/2/Math.tan(hf/2),h*.62/Math.tan(vf/2))+3)*1.5+4)*CAM.zs;CAM.dd=dist;
+ CAM.tp.set(cx+CAM.qx,Math.sin(pit)*dist,cz+CAM.qz+Math.cos(pit)*dist+dist*.05);
+ lookQ(CAM.tp,_v.set(cx+CAM.qx,0,cz+CAM.qz+dist*(innerHeight/innerWidth>1.5?.1:.04)),CAM.tq);
 }
 function setCam(m){
  if(CAM.mode===m)return;
@@ -249,6 +252,7 @@ function updCam(dt){
  if(CAM.mode==='home')CAM.ha+=dt*.08;
  if(CAM.mode==='sky'&&G.mode==='play'&&!G.paused)walk(dt);
  if(window.joyVis)joyVis(CAM.mode==='sky'&&G.mode==='play');
+ if(window.zoomVis)zoomVis(CAM.mode==='base'&&G.mode==='play');
  if(CAM.mode==='sky'&&!CAM.drag&&Math.abs(CAM.yv)>.002){CAM.yaw+=CAM.yv*dt;CAM.yv*=Math.max(0,1-3.5*dt)}
  const tf=CAM.mode==='man'?(camera.aspect<.8?70:56):CAM.mode==='sky'?(camera.aspect<.8?80:64):(camera.aspect<.8?64:52);
  if(Math.abs(camera.fov-tf)>.05){camera.fov+=(tf-camera.fov)*Math.min(1,dt*12);camera.updateProjectionMatrix();setK()}
@@ -363,5 +367,5 @@ function loop(ts){
   if(QL>0){QL--;SV.q=QL;applyQ();save();toast('Graphics lowered for smoother play')}
   else if(!SV.fps){SV.fps=1;save();toast('Battery saver on: 30 FPS')}
  }}
- renderer.render(scene,camera);
+ {const hs=document.getElementById('home');if(!(hs&&hs.classList.contains('on')))renderer.render(scene,camera)}
 }
