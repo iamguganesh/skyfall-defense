@@ -67,7 +67,7 @@ const matCloakG=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,
 /* polished silver for defenses (Phong highlights + night-sky reflections), dull gunmetal for land */
 const matMetal=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,specular:0xe6ecf5,shininess:85,reflectivity:.5,combine:THREE.MixOperation});
 const matEnem=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,specular:0x9aa6b8,shininess:70,reflectivity:.38,combine:THREE.MixOperation});
-const matLand=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,specular:0x5a6470,shininess:38});
+const matLand=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,specular:0x262c34,shininess:22});
 /* procedural surface detail (panel seams, rivets, scratches, grime) projected on every model from 3 sides: no UVs or image files needed */
 let _sd=12345;const rn=()=>(_sd=(_sd*16807)%2147483647)/2147483647;
 function mkTex(kind){
@@ -122,7 +122,7 @@ function buildEnv(){
 }
 /* enemy lights that really light (and glint off) the defenses: a few point lights follow the closest enemies, plus one flash light for explosions and muzzle flashes */
 moon.shadow.mapSize.set(1024,1024);{const sc=moon.shadow.camera;sc.left=-30;sc.right=30;sc.top=30;sc.bottom=-30;sc.near=20;sc.far=150;moon.shadow.bias=-.0006;moon.shadow.normalBias=.03}
-const matTerrain=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:false,specular:0x5a6470,shininess:30});
+const matTerrain=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:false,specular:0x0c0f12,shininess:10});
 detailize(matTerrain,texLand,'.42','.8',true);
 detailize(matMetal,texMetal,'1.15','.85',true);detailize(matEnem,texMetal,'1.7','.7',true);detailize(matLand,texLand,'.42','.8',true);detailize(matLit,texMetal,'1.9','.65',false);
 const ELIGHTS=[0,1,2,3].map(()=>new THREE.PointLight(0xffffff,0,48,1.6));let eLcount=3;

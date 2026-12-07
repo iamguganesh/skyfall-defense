@@ -70,7 +70,7 @@ const expandGroup=new THREE.Group();scene.add(expandGroup);expandGroup.visible=f
 const expMat=new THREE.MeshBasicMaterial({color:0x5dff9a,transparent:true,opacity:.26,depthWrite:false,side:THREE.DoubleSide});
 const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
 /* night land: about 80% darker, with a glossy sheen so enemy lights reflect on it */
-const LD=.2,dk=c=>new THREE.Color(c).multiplyScalar(LD).getHex();
+const LD=.5,dk=c=>new THREE.Color(c).multiplyScalar(LD).getHex();
 const landT=()=>COS.find(c=>c.id===SV.cos)||COS[0];
 /* wide ground all around the base, so the base sits on real earth instead of floating */
 const groundTex=(()=>{try{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#bdbdbd';x.fillRect(0,0,256,256);
@@ -79,20 +79,55 @@ const groundTex=(()=>{try{const c=document.createElement('canvas');c.width=c.hei
  for(let i=0;i<340;i++){const px=hash(i*7.7)*256,py=hash(i*4.1+5)*256,l=3+hash(i*9.1)*7,an=-1.57+(hash(i*2.2)-.5)*1.2;x.strokeStyle='rgba('+(hash(i)>.5?'255,255,255':'0,0,0')+','+(.12+hash(i*3)*.2)+')';x.lineWidth=1;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(an)*l,py+Math.sin(an)*l);x.stroke()}
  for(let i=0;i<40;i++){const px=hash(i*8.3)*256,py=hash(i*5.3+1)*256,rr=1.5+hash(i*3.9)*4;x.fillStyle='rgba(20,18,14,.4)';x.beginPath();x.ellipse(px,py,rr*1.3,rr,hash(i)*3,0,6.3);x.fill();x.fillStyle='rgba(255,255,255,.18)';x.beginPath();x.ellipse(px-.6,py-.6,rr*.8,rr*.6,hash(i)*3,0,6.3);x.fill()}
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(60,60);try{t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())}catch(e){}return t}catch(e){return null}})();
-const groundMat=new THREE.MeshPhongMaterial({color:0x2a3320,map:groundTex||null,specular:0x5a6470,shininess:45,bumpMap:groundTex||null,bumpScale:1.4});
+const groundMat=new THREE.MeshPhongMaterial({color:0x2a3320,map:groundTex||null,specular:0x14181d,shininess:14,bumpMap:groundTex||null,bumpScale:.7});
 const GY=-1.7;
 const ground=new THREE.Mesh(new THREE.CircleGeometry(340,32),groundMat);ground.receiveShadow=true;ground.rotation.x=-Math.PI/2;ground.position.y=GY;scene.add(ground);
 let propsMesh=null,propsFor='';
+const ico=(r,c,x,y,z,o)=>part(new THREE.IcosahedronGeometry(r,1),c,x,y,z,o);
+/* tree species: each land theme grows its own mix (pine, fir, oak, birch, palm, cactus, dead trees, bushes) */
+function mkTree(p,T,x,z,s,i){
+ const r=hash(i*6.3+1.7),v=.7+hash(i*2.3)*.6,tk=0x2b1f16;
+ const lcol=(m,mix)=>{const c=new THREE.Color(T.tr||T.top||0x2c4a30);if(mix)c.lerp(new THREE.Color(mix),.5);return c.multiplyScalar(LD*m*v).getHex()};
+ const kind=T.id==='nat'?(r<.3?'pine':r<.45?'fir':r<.75?'oak':r<.93?'birch':'dead'):T.id==='jun'?(r<.38?'palm':r<.78?'oak':r<.9?'bush':'dead'):T.id==='arc'?(r<.55?'fir':r<.85?'pine':'dead'):T.id==='des'?(r<.5?'cactus':r<.8?'dead':'bush'):(r<.7?'dead':'bush');
+ const lean=(hash(i*1.9)-.5)*.1;
+ if(kind==='pine'){
+  p.push(cyl(.1*s,.17*s,1.4*s,5,tk,x,GY+.7*s,z));
+  for(let k=0;k<4;k++)p.push(cone((1.15-k*.24)*s,(1.6-k*.18)*s,7,lcol(1),x+lean*k*s,GY+(1.1+k*.95)*s,z,{r:[0,hash(i*3+k)*3,0]}));
+ }else if(kind==='fir'){
+  p.push(cyl(.08*s,.14*s,1.2*s,5,tk,x,GY+.6*s,z));
+  for(let k=0;k<6;k++)p.push(cone((.95-k*.13)*s,1.15*s,7,lcol(.85+k*.05),x+lean*k*s,GY+(.95+k*.6)*s,z,{r:[0,hash(i*3+k)*3,0]}));
+ }else if(kind==='oak'){
+  p.push(cyl(.12*s,.2*s,1.6*s,6,tk,x,GY+.8*s,z));
+  p.push(ico(.9*s,lcol(1),x,GY+2.05*s,z,{s:[1,.85,1]}));
+  for(let k=0;k<4;k++){const an=hash(i*5+k)*TAU,d=.55*s;p.push(ico((.45+hash(i+k)*.2)*s,lcol(1.12+k*.04),x+Math.sin(an)*d,GY+(1.7+hash(i*3+k)*.7)*s,z+Math.cos(an)*d))}
+ }else if(kind==='birch'){
+  p.push(cyl(.06*s,.09*s,2.3*s,5,0xcfc9bb,x,GY+1.15*s,z));
+  for(let k=0;k<3;k++){const an=hash(i*7+k)*TAU;p.push(ico((.42+hash(i+k)*.14)*s,lcol(1.5,0x8aa23a),x+Math.sin(an)*.25*s,GY+(1.9+k*.4)*s,z+Math.cos(an)*.25*s,{s:[1,1.2,1]}))}
+ }else if(kind==='dead'){
+  const dc=0x3a3028;p.push(cyl(.05*s,.16*s,2.1*s,5,dc,x,GY+1.05*s,z));
+  for(let b=0;b<4;b++){const yw=hash(i*4+b)*TAU,t=(b%2?1:-1)*(.7+hash(i+b)*.4),dx=-Math.sin(t)*.45*s,dy=Math.cos(t)*.45*s,hy=GY+(1.1+b*.28)*s;
+   p.push(cyl(.015*s,.05*s,.9*s,4,dc,x+dx*Math.cos(yw),hy+dy,z-dx*Math.sin(yw),{r:[0,yw,t]}))}
+ }else if(kind==='palm'){
+  const a=hash(i*2.9)*TAU,lx=Math.sin(a)*.09,lz=Math.cos(a)*.09;
+  for(let k=0;k<5;k++)p.push(cyl(.09*s,.12*s,.58*s,6,0x4a3a2a,x+lx*k*s,GY+(.29+.55*k)*s,z+lz*k*s));
+  const tx=x+lx*5*s,tz=z+lz*5*s,ty=GY+2.85*s;
+  p.push(ico(.34*s,lcol(1.1),tx,ty,tz));
+  for(let f=0;f<7;f++){const an=f*.897+hash(i)*2;p.push(ico(.55*s,lcol(1+(f%2)*.18),tx+Math.sin(an)*.75*s,ty-.1*s-(f%2)*.08*s,tz+Math.cos(an)*.75*s,{s:[1.7,.2,.6],r:[0,an,0]}))}
+ }else if(kind==='cactus'){
+  const cg=new THREE.Color(0x3f5f35).multiplyScalar(LD*(1+v*.4)).getHex();
+  p.push(cyl(.14*s,.17*s,1.5*s,7,cg,x,GY+.75*s,z),ico(.15*s,cg,x,GY+1.5*s,z));
+  p.push(box(.3*s,.09*s,.09*s,cg,x+.15*s,GY+.85*s,z),cyl(.075*s,.08*s,.55*s,6,cg,x+.3*s,GY+1.1*s,z),ico(.08*s,cg,x+.3*s,GY+1.38*s,z));
+  p.push(box(.26*s,.09*s,.09*s,cg,x-.13*s,GY+.6*s,z),cyl(.07*s,.075*s,.42*s,6,cg,x-.26*s,GY+.8*s,z),ico(.075*s,cg,x-.26*s,GY+1.03*s,z));
+ }else{
+  p.push(ico(.42*s,lcol(.9),x,GY+.25*s,z,{s:[1.3,.8,1.3]}),ico(.3*s,lcol(1.05),x+.35*s,GY+.18*s,z+.1*s,{s:[1.2,.8,1.2]}),ico(.26*s,lcol(1.15),x-.3*s,GY+.15*s,z-.15*s,{s:[1.2,.8,1.2]}));
+ }
+}
 function buildProps(T){
  if(propsMesh){scene.remove(propsMesh);for(const k of['lit','glow'])if(propsMesh.userData[k])propsMesh.userData[k].geometry.dispose()}
- const p=[],tree=(x,z,s,i)=>{
-  const lean=(hash(i*1.9)-.5)*.1,tc=new THREE.Color(T.tr).multiplyScalar(LD*(.7+hash(i*2.3)*.6)).getHex();
-  p.push(cyl(.1*s,.17*s,1.4*s,5,0x0a0705,x,GY+.7*s,z));
-  for(let k=0;k<4;k++){const w=(1.15-k*.24)*s,hh=(1.6-k*.18)*s;p.push(cone(w,hh,7,tc,x+lean*k*s,GY+(1.1+k*.95)*s,z,{r:[0,hash(i*3+k)*3,0],s:[1,1,1]}))}
- };
+ const p=[],tree=(x,z,s,i)=>mkTree(p,T,x,z,s,i);
  for(let i=0;i<70;i++){
   const a=hash(i*3.1)*TAU,r=26+hash(i*5.7+1)*38,x=Math.sin(a)*r,z=Math.cos(a)*r,s=.7+hash(i*7.3+2)*1.2;
-  if(T.tr&&i%3!==0)tree(x,z,s,i);
+  if((T.tr&&i%3!==0)||(!T.tr&&i%3===0))tree(x,z,s,i);
   else{p.push(oct(.9*s,dk(T.rock),x,GY+.25*s-.1,z,{s:[1.25,.6,1],r:[0,hash(i)*3,0]}));
    for(let k=0;k<3;k++)p.push(oct((.25+hash(i*4+k)*.3)*s,dk(T.rock),x+(hash(i*5+k)-.5)*2.4*s,GY+.1,z+(hash(i*6+k)-.5)*2.4*s,{s:[1.2,.65,1],r:[0,hash(i+k)*6,0]}))}
  }
@@ -205,12 +240,12 @@ function sectionMesh(sx,sz){
   if(!P(i+1,j))for(let k=0;k<2;k++)walls.push([V(2*i+2,2*j+k),V(2*i+2,2*j+k+1),1,0]);
  }
  /* natural edge: the land eases down into the surrounding earth in a rough embankment (no vertical cliff, no floating slab) */
- const gc=new THREE.Color(groundMat.color).multiplyScalar(.78),acc=new Map();
+ const gc=new THREE.Color(groundMat.color).multiplyScalar(.95),acc=new Map();
  for(const w of walls)for(const v of[w[0],w[1]]){const o=acc.get(v)||[0,0];o[0]+=w[2];o[1]+=w[3];acc.set(v,o)}
  const bot=new Map();
  for(const[v,o]of acc){
   const A=vtop[v],l=Math.hypot(o[0],o[1])||1,r=hash(A[0]*3.1+A[2]*1.3+TSEED);
-  const run=Math.min(9,(A[1]-GY+.2)*(2.3+r*1.5));
+  const run=Math.min(5.5,(A[1]-GY+.2)*(1.7+r*.9));
   bot.set(v,[A[0]+o[0]/l*run+(hash(A[2]*2.7+A[0])-.5)*.6,GY-.03,A[2]+o[1]/l*run+(hash(A[0]*2.1-A[2])-.5)*.6]);
  }
  const tri=(a,b,c,ox,oz)=>{
