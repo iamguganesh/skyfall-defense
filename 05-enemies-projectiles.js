@@ -214,7 +214,7 @@ function empPulse(e){
 const lerpN=(a,b,t)=>a+(b-a)*clamp(t,0,1);
 function hitEnemy(e,dmg,dt,src,ab){
  if(!e.alive)return;
- let m=1;if(e.shT>0)m*=.12;if(e.res&&e.res[dt])m*=1-e.res[dt];
+ let m=1;if(e.markT>G.t)m*=1.25;if(e.shT>0)m*=.12;if(e.res&&e.res[dt])m*=1-e.res[dt];
  e.hp-=dmg*m;e.flash=.1;G.dealt[dt]+=dmg;e.lastS=src?src.t:null;e.lastDT=dt;
  if(ab==='slow'){e.slow=1.6;e.slowF=.6}
  if(e.hp<=0)killEnemy(e);
