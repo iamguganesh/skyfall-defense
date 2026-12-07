@@ -439,7 +439,7 @@ function step(dt){
    if(!G.demo&&s.hp<s.maxhp*.5&&Math.random()<dt*(s.hp<s.maxhp*.25?10:4))puff(s.x,s.y+1,s.z,1,1,s.hp<s.maxhp*.25?0xff6a3a:0x556070,.9,.9,-1.5,1.2);
   }
   for(let i=G.E.length-1;i>=0;i--)updEnemy(G.E[i],dt);
-  director(dt);updConvoy(dt);
+  director(dt);updConvoy(dt);updTroops(dt);
   tickT-=dt;if(tickT<=0){tickT=.25;slowTick()}
   if(G.dome>0){G.dome-=dt;domeMesh.visible=G.dome>0;domeMesh.material.opacity=.1+.05*Math.sin(G.t*8)}
   for(const k in G.ab)if(G.ab[k]>0)G.ab[k]-=dt;
@@ -452,3 +452,152 @@ function step(dt){
  }
 }
 const domeMesh=new THREE.Mesh(new THREE.IcosahedronGeometry(1,2),new THREE.MeshBasicMaterial({color:0xaebbd0,transparent:true,opacity:.12,wireframe:true,depthWrite:false,fog:false}));domeMesh.visible=false;scene.add(domeMesh);
+
+/* ---------- troops: repairers and missile teams (small soldiers with helmets and vests) ---------- */
+ICON.trp='<path d="M4 15a8 8 0 0116 0v1H4z"/><rect x="3" y="17" width="18" height="3" rx="1"/>';
+ICON.tms='<path d="M3 18l11-6 2 3-11 6z"/><path d="M14 12l6-4-2 7z"/><circle cx="6" cy="6" r="2.4"/>';
+const TR={rep:{n:'REPAIRER',ic:'trp',cost:35,sz:1,d:'Walks to damaged buildings and repairs them slowly. Costs no credits.'},
+ msl:{n:'MISSILE TEAM',ic:'tms',cost:160,sz:3,d:'A kneeling gunner and two loaders. Fires homing missiles.'}};
+const TCAP_COST=[150,260,400,580],TSC=1.6;
+let TROOPS=[];const TG=new THREE.Group();scene.add(TG);
+const tUsed=()=>TROOPS.reduce((a,t)=>a+TR[t.k].sz,0),tCap=()=>30+10*(G.tcl||0);
+const tsRing=new THREE.Mesh(new THREE.TorusGeometry(1,.05,6,28),new THREE.MeshBasicMaterial({color:0x5dff9a,fog:false}));tsRing.rotation.x=Math.PI/2;tsRing.visible=false;scene.add(tsRing);
+function troopsReset(){for(const t of TROOPS)TG.remove(t.g);TROOPS=[];G.tcl=0;G.tdep=null;G.tsel=null;tsRing.visible=false}
+const TC={uni:0x5d6e49,vest:0x2f352b,vestT:0x7a6a42,vestO:0xd0661c,helm:0x46533a,hard:0xe6ae2a,face:0x22272c,glass:0x4d8aa8,boot:0x1d1d1d,tube:0x3a4036,tool:0x9aa2ac,pack:0xc9701e};
+const TF={r0:{arms:'down',hat:'hard',vest:'vestO',pack:1},r1:{leg:1,arms:'down',hat:'hard',vest:'vestO',pack:1},r2:{leg:-1,arms:'down',hat:'hard',vest:'vestO',pack:1},
+ rw:{kneel:1,arms:'tool',hat:'hard',vest:'vestO',pack:1},
+ m:{kneel:1,arms:'aim',hat:'helm',vest:'vestT',tube:1},
+ l0:{arms:'down',hat:'helm',vest:'vest'},w1:{leg:1,arms:'down',hat:'helm',vest:'vest'},w2:{leg:-1,arms:'down',hat:'helm',vest:'vest'},
+ c0:{arms:'carry',hat:'helm',vest:'vest'},c1:{leg:1,arms:'carry',hat:'helm',vest:'vest'},c2:{leg:-1,arms:'carry',hat:'helm',vest:'vest'}};
+const TFC={};
+function manGeo(o){
+ const P=[],k=!!o.kneel,dy=k?-.13:0,U=TC.uni;
+ if(k){
+  P.push(box(.1,.1,.26,U,-.08,.33,.15),box(.1,.28,.1,U,-.08,.16,.28),box(.11,.07,.18,TC.boot,-.08,.035,.31),
+   box(.1,.3,.1,U,.08,.2,-.02),box(.1,.08,.26,U,.08,.05,-.14),box(.11,.07,.14,TC.boot,.08,.04,-.3));
+ }else{
+  const lg=(sx,a)=>{P.push(box(.1,.36,.11,U,sx*.07,.43-.18*Math.cos(a),.18*Math.sin(a),{r:[-a,0,0]}),box(.11,.07,.17,TC.boot,sx*.07,.43-.38*Math.cos(a)+.03,.38*Math.sin(a)+.03))};
+  const a=(o.leg||0)*.5;lg(-1,a);lg(1,-a);
+ }
+ P.push(box(.28,.07,.15,TC.vest,0,.44+dy,0),box(.28,.3,.16,U,0,.62+dy,0),box(.32,.27,.2,TC[o.vest||'vest'],0,.63+dy,0),
+  box(.07,.07,.04,TC.vest,-.08,.58+dy,.12),box(.07,.07,.04,TC.vest,.08,.58+dy,.12),box(.04,.12,.21,TC.vest,-.09,.76+dy,0),box(.04,.12,.21,TC.vest,.09,.76+dy,0));
+ P.push(sph(.085,TC.face,0,.88+dy,.01),box(.13,.04,.03,TC.glass,0,.89+dy,.08));
+ if(o.hat==='hard')P.push(sph(.1,TC.hard,0,.93+dy,0,{s:[1,.7,1.08]}),cyl(.135,.135,.015,10,TC.hard,0,.9+dy,.02));
+ else P.push(sph(.105,TC.helm,0,.925+dy,0,{s:[1,.78,1.12]}),cyl(.12,.12,.02,10,TC.helm,0,.885+dy,.01),box(.05,.05,.04,0x15181b,0,.95+dy,.1));
+ if(o.pack)P.push(box(.24,.2,.1,TC.pack,0,.64+dy,-.17),box(.2,.03,.04,TC.tool,0,.75+dy,-.17));
+ const A=o.arms,ar=(x,y,z,w,h,d)=>box(w,h,d,U,x,y,z);
+ if(A==='down')P.push(ar(-.19,.61+dy,0,.07,.27,.07),ar(.19,.61+dy,0,.07,.27,.07),box(.06,.06,.06,0x1d1d1d,-.19,.46+dy,0),box(.06,.06,.06,0x1d1d1d,.19,.46+dy,0));
+ else if(A==='carry')P.push(ar(-.19,.68+dy,.02,.07,.16,.07),ar(.19,.68+dy,.02,.07,.16,.07),ar(-.15,.58+dy,.14,.07,.07,.22),ar(.15,.58+dy,.14,.07,.07,.22));
+ else if(A==='tool'){P.push(ar(-.19,.66+dy,.02,.07,.16,.07),ar(.19,.66+dy,.02,.07,.16,.07),ar(.12,.55+dy,.16,.07,.07,.26),ar(-.1,.55+dy,.14,.07,.07,.22),cyl(.022,.022,.26,6,TC.tool,.04,.54+dy,.32,{r:[Math.PI/2,0,0]}),box(.05,.05,.05,0x2a2a2a,.04,.54+dy,.2));}
+ else if(A==='aim')P.push(ar(.2,.7+dy,.04,.07,.18,.07),ar(.15,.72+dy,.1,.07,.07,.24),ar(-.19,.68+dy,.06,.07,.16,.07),ar(-.05,.7+dy,.3,.07,.07,.3));
+ if(o.tube){
+  const el=.45;P.push(cyl(.062,.062,.9,10,TC.tube,.12,.71,.18,{r:[Math.PI/2-el,0,0]}),cyl(.075,.075,.1,10,0x22261f,.12,.52,-.2,{r:[Math.PI/2-el,0,0]}),box(.03,.07,.06,0x15181b,.12,.8,.3,{r:[-el,0,0]}));
+ }
+ return merge(P,true).lit;
+}
+const frame=n=>TFC[n]||(TFC[n]=manGeo(TF[n]));
+function setFr(m,n){const g=frame(n);if(m.geometry!==g)m.geometry=g}
+let _misG=null,_crG=null;
+const misGeo=()=>_misG||(_misG=merge([cyl(.042,.042,.5,8,0xc4cad2,0,0,0,{r:[Math.PI/2,0,0]}),cone(.045,.14,8,0xd9482a,0,0,.32,{r:[Math.PI/2,0,0]}),box(.14,.012,.1,0x8a929c,0,0,-.2),box(.012,.14,.1,0x8a929c,0,0,-.2)],true).lit);
+const crateGeo=()=>_crG||(_crG=merge([box(.4,.2,.26,0x45522f,0,.1,0),box(.42,.03,.28,0x38432a,0,.215,0),box(.06,.205,.27,0x2a301f,-.13,.1,0),box(.06,.205,.27,0x2a301f,.13,.1,0),box(.1,.04,.06,0xd9482a,0,.24,0)],true).lit);
+const mkMan=n=>{const m=new THREE.Mesh(frame(n),matLit);m.castShadow=QL===2;return m};
+function landOK(x,z){return hasCell(Math.floor(x/CELL),Math.floor(z/CELL))}
+function freeSpot(x,z){return landOK(x,z)&&!G.occ.get(Math.floor(x/CELL)+','+Math.floor(z/CELL))}
+function trainTroop(k,x,z){
+ const u=TR[k];if(G.mode!=='play'||G.demo)return false;
+ if(tUsed()+u.sz>tCap()){toast('Troop limit reached. Raise it in the TROOPS tab.');sfx('bad');return false}
+ if(u.cost>G.credits){sfx('bad');return false}
+ const c=G.cc,t={k,g:new THREE.Group(),yaw:0,ty:0,anim:Math.random()*6,state:'idle',cd:0,sc:0};
+ t.g.scale.setScalar(TSC);
+ if(k==='rep'){
+  const a=Math.random()*TAU;t.x=c.x+Math.cos(a)*2.3;t.z=c.z+Math.sin(a)*2.3;if(!landOK(t.x,t.z)){t.x=c.x+1.8;t.z=c.z}
+  t.hx=c.x+Math.cos(a)*2.6;t.hz=c.z+Math.sin(a)*2.6;t.m=mkMan('r0');t.g.add(t.m);t.tgt=null;t.sp=3.4;
+ }else{
+  if(x===undefined||!freeSpot(x,z)){toast('Tap free land to deploy the team there.');return false}
+  t.x=x;t.z=z;t.loaded=false;t.rel=-1;t.rp=0;t.rec=0;t.crate=new THREE.Mesh(crateGeo(),matLit);t.g.add(t.crate);
+  t.men={s:mkMan('m'),a:mkMan('l0'),b:mkMan('l0')};for(const n in t.men)t.g.add(t.men[n]);
+  t.mis=new THREE.Mesh(misGeo(),matLit);t.g.add(t.mis);t.mis.visible=false;t.tg=null;t.scan=0;t.rng=34;
+ }
+ G.credits-=u.cost;TROOPS.push(t);TG.add(t.g);t.g.position.set(t.x,gAt(t.x,t.z),t.z);
+ puff(t.x,gAt(t.x,t.z)+.4,t.z,8,2,0xd8dee8,.5,.5);ringFx(t.x,gAt(t.x,t.z)+.2,t.z,1.6,0x5dff9a,.5,1);sfx('good');
+ note(u.n+' deployed','g');return true;
+}
+function disband(t){const i=TROOPS.indexOf(t);if(i<0)return;TROOPS.splice(i,1);TG.remove(t.g);G.credits+=Math.round(TR[t.k].cost*.6);if(G.tsel===t)G.tsel=null;puff(t.x,gAt(t.x,t.z)+.4,t.z,8,2,0xd8dee8,.5,.5)}
+function buyTcap(){const l=G.tcl||0;if(l>=TCAP_COST.length){return}const c=TCAP_COST[l];if(c>G.credits){sfx('bad');return}G.credits-=c;G.tcl=l+1;sfx('good');note('Troop limit '+tCap(),'g')}
+function troopAt(x,z){let b=null,bd=1.5*1.5;for(const t of TROOPS){const d=(t.x-x)**2+(t.z-z)**2;if(d<bd){bd=d;b=t}}return b}
+function walkTo(t,gx,gz,dt){
+ const dx=gx-t.x,dz=gz-t.z,d=Math.hypot(dx,dz);if(d<.12)return true;
+ const st=Math.min(d,t.sp*dt),nx=t.x+dx/d*st,nz=t.z+dz/d*st;
+ if(landOK(nx,nz)){t.x=nx;t.z=nz}else if(landOK(nx,t.z))t.x=nx;else if(landOK(t.x,nz))t.z=nz;
+ t.ty=Math.atan2(dx,dz);return false;
+}
+function turnTo(t,dt,r){t.yaw+=clamp(wrapA(t.ty-t.yaw),-r*dt,r*dt)}
+function updRepairer(t,dt){
+ t.anim+=dt;t.cd-=dt;let working=false,moving=false;
+ if(t.cd<=0){
+  t.cd=.5;let best=null,bs=1e9;
+  for(const s of G.S){if(s.hp>=s.maxhp-.5)continue;let n=0;for(const o of TROOPS)if(o!==t&&o.k==='rep'&&o.tgt===s)n++;
+   const sc=s.hp/s.maxhp*10+Math.hypot(s.x-t.x,s.z-t.z)*.12+n*6;if(sc<bs){bs=sc;best=s}}
+  if(!t.tgt||!t.tgt.alive||t.tgt.hp>=t.tgt.maxhp-.5||(best&&best!==t.tgt&&t.state!=='work'))t.tgt=best;
+ }
+ const s=t.tgt;
+ if(s&&s.alive&&s.hp<s.maxhp-.5){
+  const dx=t.x-s.x,dz=t.z-s.z,d=Math.hypot(dx,dz)||1,r=s.w*CELL*.5+.55;
+  if(d>r+.35){t.state='go';moving=!walkTo(t,s.x+dx/d*r,s.z+dz/d*r,dt)}
+  else{
+   t.state='work';working=true;t.ty=Math.atan2(-dx,-dz);
+   s.hp=Math.min(s.maxhp,s.hp+Math.max(5,s.maxhp*.035)*dt);
+   t.sc-=dt;if(t.sc<=0){t.sc=.1;puff(t.x+Math.sin(t.yaw)*.45,gAt(t.x,t.z)+.55,t.z+Math.cos(t.yaw)*.45,2,1.8,0xffc060,.25,.3,2);if(Math.random()<.25)puff(s.x+rnd(-.5,.5),s.y+1.3,s.z+rnd(-.5,.5),1,.6,GN,.5,.9,0,1.4)}
+   lampAdd(t.x+Math.sin(t.yaw)*.45,gAt(t.x,t.z)+.6,t.z+Math.cos(t.yaw)*.45,0xbfe8ff,.9,.8);
+  }
+ }else{t.state='idle';t.tgt=null;moving=!walkTo(t,t.hx,t.hz,dt)}
+ turnTo(t,dt,7);
+ const gy=gAt(t.x,t.z);t.g.position.set(t.x,gy,t.z);t.g.rotation.y=t.yaw;
+ if(working)setFr(t.m,'rw');else if(moving){setFr(t.m,Math.floor(t.anim*7)%2?'r1':'r2');t.g.position.y+=Math.abs(Math.sin(t.anim*7*Math.PI))*.03}else setFr(t.m,'r0');
+}
+const MSL_RT=2.7,MSL_DMG=62;
+function updMissileTeam(t,dt){
+ t.anim+=dt;t.scan-=dt;t.cd-=dt;t.rec=Math.max(0,t.rec-dt*3);
+ const gy=gAt(t.x,t.z);t.g.position.set(t.x,gy,t.z);
+ if(t.scan<=0){
+  t.scan=.25;let b=null,bd=t.rng*t.rng;
+  for(const e of G.E){const d=(e.x-t.x)**2+(e.z-t.z)**2;if(d<bd){bd=d;b=e}}t.tg=b;
+ }
+ if(t.tg&&(!t.tg.alive))t.tg=null;
+ if(t.tg)t.ty=Math.atan2(t.tg.x-t.x,t.tg.z-t.z);
+ turnTo(t,dt,2.6);t.g.rotation.y=t.yaw;
+ if(!t.loaded&&t.rel<0){t.rel=0}
+ if(t.rel>=0){t.rel+=dt/MSL_RT;if(t.rel>=1){t.rel=-1;t.loaded=true;t.rp=0}}
+ /* fire */
+ if(t.loaded&&t.tg&&t.cd<=0&&Math.abs(wrapA(t.ty-t.yaw))<.22){
+  t.loaded=false;t.cd=MSL_RT;t.rec=1;t.rel=0;t.g.updateMatrixWorld(true);
+  const mz=new THREE.Vector3(.12,.93,.6).applyMatrix4(t.g.matrixWorld),bk=new THREE.Vector3(.12,.5,-.35).applyMatrix4(t.g.matrixWorld);
+  shoot({kind:'mis',x:mz.x,y:mz.y,z:mz.z,vx:0,vy:9,vz:0,sp:12,life:5,dmg:MSL_DMG,dt:'m',src:null,home:t.tg,splash:2.6,col:0xff8a5a});
+  puff(mz.x,mz.y,mz.z,4,2,0xffaa77,.7,.3);puff(bk.x,bk.y,bk.z,8,3,0xd8d8d0,.9,.7,1);puff(bk.x,bk.y,bk.z,3,2,0xffd9a0,.5,.2);flashLight(mz.x,mz.y,mz.z,0xffb060,1.2);sfx('mis');
+ }
+ const M=t.men,s=M.s,A=M.a,B=M.b,w=Math.floor(t.anim*6)%2;
+ s.position.set(0,0,-.1*t.rec);setFr(s,'m');s.rotation.set(0,0,0);
+ const Rx=.52,Rz=-.5,Cx=-.85,Cz=-.8,Hx=-.3,Hz=-.72,Lx=.2,Lz=-.45;
+ t.crate.position.set(Cx-.2,0,Cz-.05);t.crate.rotation.y=.4;
+ const lerp=(a,b,k)=>a+(b-a)*k,sm=k=>k*k*(3-2*k);
+ const place=(m,x,z,fx,fz,fr)=>{m.position.set(x,0,z);m.rotation.y=Math.atan2(fx,fz);setFr(m,fr);m.rotation.x=0};
+ const prop=t.mis;let pv=false;
+ if(t.rel<0){ /* loaded and waiting */
+  place(A,Rx,Rz,0,1,'l0');place(B,Cx,Cz,.5,1,'l0');pv=t.loaded;
+  prop.position.set(.12,.71+.095,.18+.2);prop.rotation.set(-.45,0,0);
+ }else{
+  const p=t.rel;
+  if(p<.18){place(A,Rx,Rz,0,1,'l0');place(B,Cx,Cz,.6,1,'l0');B.rotation.x=.55*Math.sin(Math.PI*p/.18);if(p>.09){pv=true;prop.position.set(Cx+.1,.4,Cz+.14);prop.rotation.set(0,1.2,0)}}
+  else if(p<.45){const k=sm((p-.18)/.27),x=lerp(Cx,Hx,k),z=lerp(Cz,Hz,k);place(A,Rx,Rz,0,1,'l0');place(B,x,z,Hx-Cx,Hz-Cz,w?'c1':'c2');pv=true;prop.position.set(x+.02,.62,z+.14);prop.rotation.set(0,1.57,0)}
+  else if(p<.62){const k=sm((p-.45)/.17),x=lerp(Rx,Lx,k),z=lerp(Rz,Lz,k);place(B,Hx,Hz,.6,.2,'c0');place(A,x,z,Lx-Rx,Lz-Rz,w?'w1':'w2');pv=true;prop.position.set(Hx+.02,.62,Hz+.14);prop.rotation.set(0,1.57,0)}
+  else if(p<.8){const k=sm((p-.62)/.18);place(B,Hx,Hz,.6,.2,'l0');place(A,Lx,Lz,0,1,'c0');A.rotation.x=.3*Math.sin(Math.PI*k);pv=true;
+   prop.position.set(lerp(Hx+.02,.12,k),lerp(.62,.71+.095,k),lerp(Hz+.14,.18+.2,k));prop.rotation.set(-.45*k,1.57*(1-k),0)}
+  else{const k=sm((p-.8)/.2),x=lerp(Lx,Rx,k),z=lerp(Lz,Rz,k),bx=lerp(Hx,Cx,k),bz=lerp(Hz,Cz,k);place(A,x,z,Rx-Lx,Rz-Lz,w?'w1':'w2');place(B,bx,bz,Cx-Hx,Cz-Hz,w?'w2':'w1');pv=true;prop.position.set(.12,.71+.095,.18+.2);prop.rotation.set(-.45,0,0)}
+ }
+ prop.visible=pv;
+}
+function updTroops(dt){
+ if(!TROOPS.length&&!G.tsel){tsRing.visible=false;return}
+ for(const t of TROOPS){if(t.k==='rep')updRepairer(t,dt);else updMissileTeam(t,dt)}
+ const s=G.tsel;if(s&&TROOPS.indexOf(s)>=0&&CAM.mode==='base'){tsRing.visible=true;tsRing.position.set(s.x,gAt(s.x,s.z)+.1,s.z);tsRing.scale.setScalar(s.k==='msl'?1.7:.9);tsRing.rotation.z+=.03}else tsRing.visible=false;
+}

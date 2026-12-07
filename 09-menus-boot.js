@@ -1,7 +1,13 @@
 'use strict';
 /* ---------- home / menus / result ---------- */
 let modalKind=null,helpFromGame=false,pendingStart=false;
-function homeStats(){$('hRP').textContent=SV.rp;$('hBest').textContent='BEST '+fmt(SV.rec.score)}
+const RANKS=[['CADET',0],['PILOT',3],['LIEUTENANT',8],['CAPTAIN',16],['MAJOR',28],['COLONEL',45],['GENERAL',70]];
+function homeStats(){
+ $('hRP').textContent=SV.rp;$('hBest').textContent='BEST '+fmt(SV.rec.score);
+ const n=SV.runs||0;let k=0;for(let i=0;i<RANKS.length;i++)if(n>=RANKS[i][1])k=i;
+ const nx=RANKS[k+1],pc=nx?Math.round((n-RANKS[k][1])/(nx[1]-RANKS[k][1])*100):100;
+ const r=$('rank');if(r)r.innerHTML='<div><span>RANK</span><b>'+RANKS[k][0]+'</b></div><i><u style="width:'+pc+'%"></u></i>'+(nx?'<div style="margin:4px 0 0"><span>'+(nx[1]-n)+' more runs to '+nx[0]+'</span><span></span></div>':'');
+}
 const li=(ic_,col,title,sub,btn)=>`<div class="li" style="--rc:${col}">${ic(ic_)}<div class="t"><b>${title}</b><span>${sub}</span></div>${btn||''}</div>`;
 const buyBtn=(key,cost,have,label)=>have?`<div class="btn" style="opacity:.55">${label||'OWNED'}</div>`:`<button class="btn ${SV.rp>=cost?'p':''}" data-buy="${key}" ${SV.rp>=cost?'':'disabled'}>${cost} RP</button>`;
 const MB={
@@ -35,6 +41,7 @@ const MB={
   +li('rep',RCOL[1],'Tap a building to manage it','See its health, repair it, upgrade it, or choose who it shoots first: NEAREST, STRONGEST or FASTEST.')
   +li('rpt',RCOL[2],'Auto-Repair Tower (research it first)','Locked until you research it on the home screen. Once built, it fixes damaged buildings in its range by itself: about 3 seconds each, and it spends credits. No tapping.')
   +li('col',RCOL[3],'CONVOY tab','Every minute or so a supply truck drives the road to your base. Enemies hunt it. If it arrives you get credits, if it dies you get nothing. Spend credits on ARMOR (health), CARGO (more credits) and GUNS (it shoots back).')
+  +li('col',RCOL[1],'TROOPS tab','Repairers walk to damaged buildings and heal them slowly for free. A Missile Team is a kneeling gunner and two loaders: tap land to deploy it, tap it to move or disband. Troop limit starts at 30 and can be raised.')
   +li('snt',RCOL[2],'Sentinel Launcher (research it first)','A heavy missile tower. It fires by itself. Tap it and choose MANUAL to take control: the view drops to ground level, drag to aim, hold FIRE. The crosshair turns red on a lock. EXIT returns it to auto.')
   +li('boo',RCOL[2],'LAND tab','Tap a green tile on the map to buy more land. More land means more room for buildings.')
   +S('WATCHING THE FIGHT')

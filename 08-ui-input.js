@@ -69,7 +69,7 @@ function renderChalMini(){
  el.innerHTML='<div class="sec">ACTIVE CHALLENGES</div>'+G.ch.map(id=>{const c=CH.find(x=>x.id===id),p=Math.min(c.g,Math.floor(G.chP[c.k]||0)),d=G.chDone[id];return`<div class="li" style="margin-bottom:4px;padding:6px 10px"><div class="t"><b class="${d?'done':''}">${c.n}${d?' ✓':''}</b><span>${c.d} (${p}/${c.g})</span></div></div>`}).join('');
 }
 /* ---------- bottom panel ---------- */
-const TABS=['ATTACK','DEFENSE','SUPPORT','UPGRADE','LAND','CONVOY'];
+const TABS=['ATTACK','DEFENSE','SUPPORT','UPGRADE','LAND','CONVOY','TROOPS'];
 function cardHTML(t,v,locked){
  const b=ST[t],r=v?VAR[v].r:0,cost=structCost(t,v);
  return`<button class="card${locked?' no':''}" data-a="${locked?'lock':'build'}" data-t="${t}" data-v="${v||''}" ${locked?'':`data-cost="${cost}"`} style="--rc:${RCOL[r]}">${ic(t)}<div style="min-height:26px">${v?VAR[v].n:b.n}</div>${locked?'<div class="c" style="color:var(--dim)">LOCKED</div>':`<div class="c">${cost}</div>`}<div class="r">${RAR[r].toUpperCase()}</div></button>`;
@@ -92,6 +92,12 @@ function renderBuild(){
  }else if(G.tab===5){
   h+=`<div class="pn chamf" style="padding:6px 9px;font-size:13px;min-width:150px">Supply convoy<br><span style="color:var(--am)">Pays ${cvPay()}</span> per delivery<br>Hull ${cvHP()}${CVS.lv.g?' · Dmg '+cvDmg():''}<br><span style="color:var(--dim)">Delivered ${CVS.done} · Lost ${CVS.lost}</span></div><div class="cards">`;
   for(const k in CVU){const u=CVU[k],lv=CVS.lv[k];h+=`<button class="card" data-a="cvup" data-k="${k}" style="--rc:#ffb53d"><div style="min-height:26px">${u.n} L${lv}</div>${lv>=5?'<div class="c">MAX</div>':`<div class="c">${u.c[lv]}</div>`}<div style="font-size:10px;color:var(--dim);max-width:92px">${u.d}</div></button>`}
+  h+='</div>';
+ }else if(G.tab===6){
+  const l=G.tcl||0,ml=l>=TCAP_COST.length;
+  h+=`<div class="pn chamf" style="padding:6px 9px;font-size:13px;min-width:150px">Troops <b style="color:var(--am)">${tUsed()}/${tCap()}</b><br><span style="color:var(--dim)">Repairers heal for free.<br>Missile teams shoot air.</span></div><div class="cards">`;
+  for(const k in TR){const u=TR[k],ok=tUsed()+u.sz<=tCap();h+=`<button class="card${ok?'':' no'}" data-a="trn" data-k="${k}" ${ok?`data-cost="${u.cost}"`:''} style="--rc:#5dff9a">${ic(u.ic)}<div style="min-height:26px">${u.n}</div><div class="c">${u.cost}</div><div class="r">${u.sz} TROOP${u.sz>1?'S':''}</div></button>`}
+  h+=`<button class="card" data-a="tcap" ${ml?'':`data-cost="${TCAP_COST[l]}"`} style="--rc:#ffb53d"><div style="min-height:26px">LIMIT +10</div><div class="c">${ml?'MAX':TCAP_COST[l]}</div><div style="font-size:10px;color:var(--dim)">${tCap()} → ${ml?tCap():tCap()+10}</div></button>`;
   h+='</div>';
  }else{
   const full=G.secs.size>=16,c=expandCost();
@@ -130,6 +136,9 @@ function refreshPanels(){
  $('bMode').innerHTML=sky?'BASE<br>MODE':'SKY<br>MODE';
  expandGroup.visible=!sky&&G.expand;
  if(sky){$('bottom').innerHTML=`<div class="hint pn chamf">${G.armed?'SKY STRIKE armed. Tap an enemy.':'Stick or WASD to walk. Drag to look around. Lights show enemies.'}</div>`;ghostOff();return}
+ if(G.tdep){ghostOff();$('bottom').innerHTML=`<div id="sel" class="pn chamf"><h3><span>${G.tdep.k==='move'?'MOVE TEAM':TR[G.tdep.k].n}</span></h3><div style="color:var(--dim);font-size:13px">Tap free land to ${G.tdep.k==='move'?'move the team there':'deploy the team'}.</div><div class="row"><button class="btn x" data-a="tcancel">CANCEL</button></div></div>`;return}
+ if(G.tsel&&TROOPS.indexOf(G.tsel)>=0){ghostOff();const t=G.tsel;$('bottom').innerHTML=`<div id="sel" class="pn chamf"><h3><span>${TR[t.k].n}</span><button data-a="tclose" style="color:var(--dim);font-size:18px;padding:0 6px">×</button></h3><div style="color:var(--dim);font-size:13px">${t.k==='rep'?(t.state==='work'?'Repairing':t.state==='go'?'On the way':'Waiting for damage'):(t.rel<0&&t.loaded?'Loaded, ready':'Reloading')}</div><div class="row">${t.k==='msl'?'<button class="btn a" data-a="tmove">MOVE</button>':''}<button class="btn x" data-a="tdis">DISBAND +${Math.round(TR[t.k].cost*.6)}</button></div></div>`;return}
+ G.tsel=null;
  if(G.place){ghostBuild();ghostMove();renderPlace()}else if(G.sel)renderSel();else{ghostOff();renderBuild()}
 }
 /* ---------- actions ---------- */
@@ -191,13 +200,18 @@ function onTap(cx,cy){
   const h=ray.intersectObjects(expandGroup.children,false)[0];if(h){buyExpand(h.object.userData.sec[0],h.object.userData.sec[1]);return}
  }
  const g=groundAt(cx,cy);if(!g)return;
+ if(G.tdep){
+  if(G.tdep.k==='move'){const t=G.tdep.t;if(!freeSpot(g[0],g[1])){toast('Needs free land.');return}t.x=g[0];t.z=g[1];G.tdep=null;G.tsel=t;refreshPanels();return}
+  if(trainTroop(G.tdep.k,g[0],g[1])){G.tdep=null;refreshPanels()}return;
+ }
+ const tt=troopAt(g[0],g[1]);if(tt&&!G.place){G.tsel=tt;G.sel=null;refreshPanels();return}
  if(G.place){
   const w=ST[G.place.t].w,i=Math.floor(g[0]/CELL-(w-1)/2),j=Math.floor(g[1]/CELL-(w-1)/2);
   if(i===G.place.i&&j===G.place.j)doPlace();else{G.place.i=i;G.place.j=j;ghostMove();updHUD()}
   return;
  }
  const s=G.occ.get(Math.floor(g[0]/CELL)+','+Math.floor(g[1]/CELL));
- if(s)selectStruct(s);else if(G.sel){G.sel=null;refreshPanels()}
+ if(s){G.tsel=null;selectStruct(s)}else if(G.sel){G.sel=null;refreshPanels()}else if(G.tsel){G.tsel=null;refreshPanels()}
 }
 /* walking stick (touch) and WASD / arrows (keyboard) for the ground camera */
 {
@@ -308,10 +322,16 @@ const pend=e=>{
 canvas.addEventListener('pointerup',pend);canvas.addEventListener('pointercancel',pend);
 $('bottom').addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b||G.mode!=='play')return;sfx('ui');const a=b.dataset.a;
- if(a==='tab'){G.tab=+b.dataset.i;G.expand=G.tab===4;expandGroup.visible=G.expand&&CAM.mode==='base';renderBuild();return}
+ if(a==='tab'){G.tdep=null;G.tsel=null;G.tab=+b.dataset.i;G.expand=G.tab===4;expandGroup.visible=G.expand&&CAM.mode==='base';renderBuild();return}
  if(a==='cvup'){buyCv(b.dataset.k);renderBuild();return}
+ if(a==='trn'){const k=b.dataset.k;if(k==='rep'){trainTroop('rep');renderBuild()}else{if(TR[k].cost>G.credits){sfx('bad');return}if(tUsed()+TR[k].sz>tCap()){toast('Troop limit reached.');sfx('bad');return}G.tdep={k};G.sel=null;G.place=null;refreshPanels()}return}
+ if(a==='tcap'){buyTcap();renderBuild();return}
+ if(a==='tcancel'){G.tdep=null;refreshPanels();return}
+ if(a==='tmove'){G.tdep={k:'move',t:G.tsel};refreshPanels();return}
+ if(a==='tdis'){if(G.tsel)disband(G.tsel);G.tsel=null;refreshPanels();return}
+ if(a==='tclose'){G.tsel=null;refreshPanels();return}
  if(a==='lock'){toast('Locked. Unlock it in RESEARCH on the home screen.');return}
- if(a==='build'){G.place={t:b.dataset.t,v:b.dataset.v||null,i:0,j:0,ok:false};const f=findFree(-1,-1,ST[b.dataset.t].w);if(!f){G.place=null;toast('No free space. Expand your land.');return}
+ if(a==='build'){G.tdep=null;G.tsel=null;G.place={t:b.dataset.t,v:b.dataset.v||null,i:0,j:0,ok:false};const f=findFree(-1,-1,ST[b.dataset.t].w);if(!f){G.place=null;toast('No free space. Expand your land.');return}
   G.place.i=f[0];G.place.j=f[1];G.sel=null;G.expand=false;refreshPanels();return}
  if(a==='cancel'){G.place=null;ghostOff();refreshPanels();return}
  if(a==='ok'){doPlace();return}
