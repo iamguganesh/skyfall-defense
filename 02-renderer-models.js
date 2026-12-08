@@ -9,8 +9,9 @@ scene.fog=new THREE.FogExp2(0x03050c,0.012);
 const camera=new THREE.PerspectiveCamera(58,1,0.1,600);
 camera.rotation.order='YXZ';
 scene.add(camera);
-scene.add(new THREE.HemisphereLight(0x5068b8,0x0c1020,.66));
-const moon=new THREE.DirectionalLight(0x9db4f0,0.5);moon.position.set(-30,60,25);scene.add(moon);
+scene.add(new THREE.HemisphereLight(0x6a7fae,0x2b2a22,.62));
+const moon=new THREE.DirectionalLight(0xdbe3f2,0.72);moon.position.set(-30,60,25);scene.add(moon);
+const dawn=new THREE.DirectionalLight(0xff9a58,0.42);dawn.position.set(40,14,-30);scene.add(dawn);
 const under=new THREE.DirectionalLight(0x3a5aa0,0.34);under.position.set(10,-40,15);scene.add(under);
 let QL=SV.q;
 function resize(){
@@ -81,6 +82,18 @@ function mkTex(kind){
    x.fillStyle='rgba(255,255,255,.5)';x.fillRect(0,2,128,1);x.fillRect(2,0,1,128);x.fillRect(0,65,128,1);x.fillRect(65,0,1,128);
    for(const [px,py] of[[8,8],[56,8],[8,56],[56,56],[72,8],[120,8],[72,56],[120,56],[8,72],[56,72],[8,120],[56,120],[72,72],[120,72],[72,120],[120,120]]){x.fillStyle='#3a3a3a';x.beginPath();x.arc(px,py,2.2,0,6.3);x.fill();x.fillStyle='rgba(255,255,255,.55)';x.fillRect(px-1,py-1,1,1)}
    for(let i=0;i<22;i++){x.strokeStyle='rgba(255,255,255,'+(.15+rn()*.25)+')';x.lineWidth=.7;x.beginPath();const a=rn()*128,b=rn()*128,d=rn()*6.3,l=6+rn()*24;x.moveTo(a,b);x.lineTo(a+Math.cos(d)*l,b+Math.sin(d)*l);x.stroke()}
+  }else if(kind==='land'){
+   /* fine natural ground: soft layered noise, 1px grain and thin grass blades; tiles without seams */
+   const N=512;c.width=c.height=N;x.setTransform(1,0,0,1,0,0);
+   const img=x.createImageData(N,N),d=img.data,sm=t=>t*t*(3-2*t);
+   const oc=[[4,.34],[8,.26],[16,.2],[32,.12],[64,.08]].map(([p,w])=>{const a=new Float32Array(p*p);for(let i=0;i<p*p;i++)a[i]=rn();return{p,w,a}});
+   for(let py=0;py<N;py++)for(let px=0;px<N;px++){
+    let v=0;for(const o of oc){const fx=px/N*o.p,fy=py/N*o.p,ix=Math.floor(fx),iy=Math.floor(fy),tx=sm(fx-ix),ty=sm(fy-iy),i0=ix%o.p,i1=(ix+1)%o.p,j0=iy%o.p,j1=(iy+1)%o.p,a=o.a;
+     v+=o.w*(a[j0*o.p+i0]*(1-tx)*(1-ty)+a[j0*o.p+i1]*tx*(1-ty)+a[j1*o.p+i0]*(1-tx)*ty+a[j1*o.p+i1]*tx*ty)}
+    v=.5+(v-.5)*1.5+(rn()-.5)*.1;const g=Math.max(70,Math.min(250,Math.round(120+v*120))),k=(py*N+px)*4;d[k]=d[k+1]=d[k+2]=g;d[k+3]=255}
+   x.putImageData(img,0,0);
+   for(let i=0;i<1300;i++){const bx=rn()*N,by=rn()*N,l=5+rn()*9,an=-1.57+(rn()-.5)*1.1,lt=rn();x.strokeStyle=lt>.45?'rgba(255,255,255,'+(.1+rn()*.2)+')':'rgba(0,0,0,'+(.12+rn()*.2)+')';x.lineWidth=1;
+    for(const ox of[-N,0,N])for(const oy of[-N,0,N]){if((ox&&bx+ox>-12&&bx+ox<N+12)||(!ox)){if((oy&&by+oy>-12&&by+oy<N+12)||(!oy)){x.beginPath();x.moveTo(bx+ox,by+oy);x.lineTo(bx+ox+Math.cos(an)*l*.3,by+oy+Math.sin(an)*l);x.stroke()}}}}
   }else{
    x.fillStyle='#b4b4b4';x.fillRect(0,0,128,128);
    for(let i=0;i<700;i++){const v=70+Math.floor(rn()*170);x.fillStyle='rgb('+v+','+v+','+v+')';x.fillRect(rn()*128,rn()*128,1+rn()*3,1+rn()*3)}
@@ -103,6 +116,15 @@ function detailize(mat,tex,S,A,spec){
   sh.fragmentShader=f;
  };
  mat.customProgramCacheKey=()=>'dt'+S+A+(spec?1:0);
+}
+/* soft energy shell: glows at the rim, almost clear in the middle */
+function mkDomeMat(col){
+ const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false,
+  uniforms:{o:{value:.1},c:{value:new THREE.Color(col)}},
+  vertexShader:'varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform float o;uniform vec3 c;varying vec3 vN;void main(){float f=pow(1.-abs(normalize(vN).z),2.6);gl_FragColor=vec4(c,o*(.2+3.2*f));}'});
+ Object.defineProperty(m,'opacity',{get(){return this.uniforms.o.value},set(v){this.uniforms.o.value=v}});
+ return m;
 }
 let envRT=null;
 function buildEnv(){
@@ -139,11 +161,17 @@ const mkMesh=(m,metal)=>{
  return g;
 };
 /* palette: silver for defenses */
-const SM=0x9ba4af,SL=0xc9d1db,SD=0x4a505a;
+let SM=0x9ba4af,SL=0xc9d1db,SD=0x4a505a;
 const MT=0x2b3652,PL=0x41537a,DK=0x141a2c,LT=0x8fa6d6,CY=0xd8dee8,AM=0xffb53d,RD=0xff4d6a,GN=0x5dff9a,VI=0xa67bff,WH=0xe8f2ff;
 /* ---------- structure models: {base, head, muz[x,y,z], hy} ---------- */
 const MODELS={};
-function buildStruct(k){
+/* each defense gets its own paint so the base reads at a glance: [main, light, dark] */
+const PALS={gat:[0x8a9878,0xb9c4a6,0x3d4534],can:[0x6c717d,0x9ba1ae,0x2d3038],mis:[0xa8996f,0xd2c7a2,0x4a4331],las:[0xb4bfd4,0xe6edf8,0x4b5469],flak:[0x7d8794,0xaeb7c2,0x353b44],
+ pdl:[0x9c7f68,0xc9ab92,0x4a382c],tes:[0x6d6985,0x9c98b8,0x34314a],rail:[0x59636f,0x8995a3,0x252930],snt:[0x76896d,0xa6b99c,0x39463a],shd:[0x7b92aa,0xaec4da,0x34465a],
+ rep:[0xd6dbd4,0xf2f5ef,0x6a736b],rpt:[0xd6dbd4,0xf2f5ef,0x6a736b],bar:[0x8c8f89,0xb4b7b0,0x4e504b],pow:[0xb89c3c,0xdcc36a,0x57481a]};
+const satB=c=>{const o=new THREE.Color(c),h={};o.getHSL(h);o.setHSL(h.h,Math.min(1,h.s*1.8),h.l);return o.getHex()};
+function buildStruct(k){const pl=PALS[k];if(pl){SM=satB(pl[0]);SL=satB(pl[1]);SD=satB(pl[2])}else{SM=0x9ba4af;SL=0xc9d1db;SD=0x4a505a}try{return buildStruct0(k)}finally{SM=0x9ba4af;SL=0xc9d1db;SD=0x4a505a}}
+function buildStruct0(k){
  const R={};
  switch(k){
  case 'gat':

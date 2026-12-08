@@ -451,7 +451,7 @@ function step(dt){
   const bl=G.cc;if(bl&&bl.mesh)bl.mesh.rotation.y=0;
  }
 }
-const domeMesh=new THREE.Mesh(new THREE.IcosahedronGeometry(1,2),new THREE.MeshBasicMaterial({color:0xaebbd0,transparent:true,opacity:.12,wireframe:true,depthWrite:false,fog:false}));domeMesh.visible=false;scene.add(domeMesh);
+const domeMesh=new THREE.Mesh(new THREE.SphereGeometry(1,40,24),mkDomeMat(0x8fd4ff));domeMesh.visible=false;scene.add(domeMesh);
 
 /* ---------- troops: repairers, missile teams, gun crews and snipers ---------- */
 ICON.trp='<path d="M4 15a8 8 0 0116 0v1H4z"/><rect x="3" y="17" width="18" height="3" rx="1"/>';

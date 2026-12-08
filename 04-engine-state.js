@@ -320,7 +320,7 @@ function addStruct(t,v,i,j,lvl,free){
  if(M.head){const h=mkMesh(M.head,true);h.position.y=M.hy;h.rotation.order='YXZ';g.add(h);s.head=h;s.hy=M.hy}
  if(t==='shd'){
   const R=stats(s).rng;s.R=R;s.shMax=s.sh=160+60*(s.lvl-1);
-  const dm=new THREE.Mesh(new THREE.IcosahedronGeometry(R,2),new THREE.MeshBasicMaterial({color:s.v==='s_guard'?0xff4dd2:0xaebbd0,transparent:true,opacity:.12,wireframe:true,depthWrite:false,fog:false}));
+  const dm=new THREE.Mesh(new THREE.SphereGeometry(R,40,24),mkDomeMat(s.v==='s_guard'?0xff4dd2:0x8fd4ff));
   dm.position.y=0;s.dome=dm;g.add(dm);
  }
  const sdw=new THREE.Mesh(shadGeo,shadMat);sdw.rotation.x=-Math.PI/2;sdw.position.y=.06;sdw.scale.setScalar(w===2?1.75:1);g.add(sdw);

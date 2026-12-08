@@ -70,7 +70,7 @@ const expandGroup=new THREE.Group();scene.add(expandGroup);expandGroup.visible=f
 const expMat=new THREE.MeshBasicMaterial({color:0x5dff9a,transparent:true,opacity:.26,depthWrite:false,side:THREE.DoubleSide});
 const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
 /* night land: about 80% darker, with a glossy sheen so enemy lights reflect on it */
-const LD=.5,dk=c=>new THREE.Color(c).multiplyScalar(LD).getHex();
+const LD=.62,dk=c=>new THREE.Color(c).multiplyScalar(LD).getHex();
 const landT=()=>COS.find(c=>c.id===SV.cos)||COS[0];
 /* wide ground all around the base, so the base sits on real earth instead of floating */
 const groundTex=(()=>{try{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#bdbdbd';x.fillRect(0,0,256,256);
@@ -79,7 +79,7 @@ const groundTex=(()=>{try{const c=document.createElement('canvas');c.width=c.hei
  for(let i=0;i<340;i++){const px=hash(i*7.7)*256,py=hash(i*4.1+5)*256,l=3+hash(i*9.1)*7,an=-1.57+(hash(i*2.2)-.5)*1.2;x.strokeStyle='rgba('+(hash(i)>.5?'255,255,255':'0,0,0')+','+(.12+hash(i*3)*.2)+')';x.lineWidth=1;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(an)*l,py+Math.sin(an)*l);x.stroke()}
  for(let i=0;i<40;i++){const px=hash(i*8.3)*256,py=hash(i*5.3+1)*256,rr=1.5+hash(i*3.9)*4;x.fillStyle='rgba(20,18,14,.4)';x.beginPath();x.ellipse(px,py,rr*1.3,rr,hash(i)*3,0,6.3);x.fill();x.fillStyle='rgba(255,255,255,.18)';x.beginPath();x.ellipse(px-.6,py-.6,rr*.8,rr*.6,hash(i)*3,0,6.3);x.fill()}
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(60,60);try{t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())}catch(e){}return t}catch(e){return null}})();
-const groundMat=new THREE.MeshPhongMaterial({color:0x2a3320,map:groundTex||null,specular:0x14181d,shininess:14,bumpMap:groundTex||null,bumpScale:.7});
+const groundMat=new THREE.MeshPhongMaterial({color:0x2a3320,map:groundTex||null,specular:0x14181d,shininess:14,bumpMap:groundTex||null,bumpScale:.12});
 const GY=-1.7;
 const ground=new THREE.Mesh(new THREE.CircleGeometry(340,32),groundMat);ground.receiveShadow=true;ground.rotation.x=-Math.PI/2;ground.position.y=GY;scene.add(ground);
 let propsMesh=null,propsFor='';
@@ -211,33 +211,33 @@ function cutCell(i,j,ex){
 function cellPresent(i,j,ex){return secPres(Math.floor((i+3)/SEC),Math.floor((j+3)/SEC),ex)&&!cutCell(i,j,ex)}
 function sectionMesh(sx,sz){
  setLandTheme();
- const ex=[sx,sz],T=landT(),h2=CELL/2,sd=sx*31+sz*17+7,i0=sx*SEC-3,j0=sz*SEC-3,P=(i,j)=>cellPresent(i,j,ex);
+ const NS=3,ex=[sx,sz],T=landT(),h2=CELL/NS,sd=sx*31+sz*17+7,i0=sx*SEC-3,j0=sz*SEC-3,P=(i,j)=>cellPresent(i,j,ex);
  const grass=new THREE.Color(T.top),rock=new THREE.Color(T.rock),soil=new THREE.Color(T.soil),rim=new THREE.Color(T.rim),tc=new THREE.Color(),cm=new THREE.Color();
  const pos=[],nor=[],col=[],idx=[],vmap=new Map(),vtop=[],e=.12;
  function V(hx,hz){
   const key=(hx+3000)*6000+(hz+3000);let id=vmap.get(key);if(id!==undefined)return id;
   const x=hx*h2,z=hz*h2,h=terrH(x,z);
   const gx=(terrH(x+e,z)-terrH(x-e,z))/(2*e),gz=(terrH(x,z+e)-terrH(x,z-e))/(2*e),sl=Math.hypot(gx,gz),nl=Math.hypot(gx,1,gz);
-  const ci=hx&1?[(hx-1)/2]:[hx/2-1,hx/2],cj=hz&1?[(hz-1)/2]:[hz/2-1,hz/2];
+  const ci=hx%NS?[Math.floor(hx/NS)]:[hx/NS-1,hx/NS],cj=hz%NS?[Math.floor(hz/NS)]:[hz/NS-1,hz/NS];
   let edge=false;for(const a of ci)for(const b of cj)if(!P(a,b))edge=true;
   const q=edge?[(hash(x*3.7+z*1.9+TSEED)-.5)*.5,(hash(x*2.3+z*4.1-TSEED)-.5)*.5]:[0,0];
   id=pos.length/3;vmap.set(key,id);vtop[id]=[x+q[0],h,z+q[1]];
   pos.push(x+q[0],h,z+q[1]);nor.push(-gx/nl,1/nl,-gz/nl);
   tc.copy(grass);const pt=Math.sin(x*.85+TSEED)*Math.sin(z*.7-TSEED*.5)+Math.sin(x*2.1+z*1.8)*.5;
   tc.lerp(soil,sstep(.5,1.4,pt)*.6).lerp(rock,Math.max(sstep(.3,.85,sl),sstep(2.3,3.5,h)));
-  tc.multiplyScalar(LD*(.78+.22*sstep(-1.6,.2,h))*(1-.28*sstep(-1.2,-.4,-pt))*(1+(hash(hx*7.1+hz*13.3+sd)-.5)*.3));
+  tc.multiplyScalar(1.4*LD*(.78+.22*sstep(-1.6,.2,h))*(1-.28*sstep(-1.2,-.4,-pt))*(1+(hash(hx*7.1+hz*13.3+sd)-.5)*.22)*(1+.14*Math.sin(x*3.3+TSEED)*Math.sin(z*2.9-TSEED)));
   col.push(tc.r,tc.g,tc.b);vcol[id]=[tc.r,tc.g,tc.b];return id;
  }
  const walls=[],vcol=[];
  for(let j=j0;j<j0+SEC;j++)for(let i=i0;i<i0+SEC;i++){
   if(!P(i,j))continue;
-  for(let qb=0;qb<2;qb++)for(let qa=0;qa<2;qa++){
-   const hx=2*i+qa,hz=2*j+qb,a=V(hx,hz),b=V(hx+1,hz),c=V(hx,hz+1),d=V(hx+1,hz+1);idx.push(a,c,b,b,c,d);
+  for(let qb=0;qb<NS;qb++)for(let qa=0;qa<NS;qa++){
+   const hx=NS*i+qa,hz=NS*j+qb,a=V(hx,hz),b=V(hx+1,hz),c=V(hx,hz+1),d=V(hx+1,hz+1);idx.push(a,c,b,b,c,d);
   }
-  if(!P(i,j-1))for(let k=0;k<2;k++)walls.push([V(2*i+k,2*j),V(2*i+k+1,2*j),0,-1]);
-  if(!P(i,j+1))for(let k=0;k<2;k++)walls.push([V(2*i+k,2*j+2),V(2*i+k+1,2*j+2),0,1]);
-  if(!P(i-1,j))for(let k=0;k<2;k++)walls.push([V(2*i,2*j+k),V(2*i,2*j+k+1),-1,0]);
-  if(!P(i+1,j))for(let k=0;k<2;k++)walls.push([V(2*i+2,2*j+k),V(2*i+2,2*j+k+1),1,0]);
+  if(!P(i,j-1))for(let k=0;k<NS;k++)walls.push([V(NS*i+k,NS*j),V(NS*i+k+1,NS*j),0,-1]);
+  if(!P(i,j+1))for(let k=0;k<NS;k++)walls.push([V(NS*i+k,NS*j+NS),V(NS*i+k+1,NS*j+NS),0,1]);
+  if(!P(i-1,j))for(let k=0;k<NS;k++)walls.push([V(NS*i,NS*j+k),V(NS*i,NS*j+k+1),-1,0]);
+  if(!P(i+1,j))for(let k=0;k<NS;k++)walls.push([V(NS*i+NS,NS*j+k),V(NS*i+NS,NS*j+k+1),1,0]);
  }
  /* natural edge: the land eases down into the surrounding earth in a rough embankment (no vertical cliff, no floating slab) */
  const gc=new THREE.Color(groundMat.color).multiplyScalar(.95),acc=new Map();
@@ -248,20 +248,27 @@ function sectionMesh(sx,sz){
   const run=Math.min(5.5,(A[1]-GY+.2)*(1.7+r*.9));
   bot.set(v,[A[0]+o[0]/l*run+(hash(A[2]*2.7+A[0])-.5)*.6,GY-.03,A[2]+o[1]/l*run+(hash(A[0]*2.1-A[2])-.5)*.6]);
  }
- const tri=(a,b,c,ox,oz)=>{
-  const A=a.p,B=b.p,C=c.p;
-  let nx=(B[1]-A[1])*(C[2]-A[2])-(B[2]-A[2])*(C[1]-A[1]),ny=(B[2]-A[2])*(C[0]-A[0])-(B[0]-A[0])*(C[2]-A[2]),nz=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);
-  const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;let Q3=[a,b,c];
-  if(ny<0){Q3=[a,c,b];nx=-nx;ny=-ny;nz=-nz}
-  for(const Q of Q3){
-   pos.push(Q.p[0],Q.p[1],Q.p[2]);nor.push(nx,ny,nz);
-   const c1=Q.c;col.push(c1[0],c1[1],c1[2]);idx.push(pos.length/3-1);
-  }
+ const addTri=(a,b,c)=>{
+  const A=pos.slice(a*3,a*3+3),B=pos.slice(b*3,b*3+3),C=pos.slice(c*3,c*3+3);
+  const ny=(B[2]-A[2])*(C[0]-A[0])-(B[0]-A[0])*(C[2]-A[2]);
+  if(ny<0)idx.push(a,c,b);else idx.push(a,b,c);
+ };
+ const skm=new Map();
+ const SK=(v,lv)=>{
+  const key=v*3+lv;let id=skm.get(key);if(id!==undefined)return id;
+  const A=vtop[v],B=bot.get(v),o=acc.get(v),l=Math.hypot(o[0],o[1])||1,ox=o[0]/l,oz=o[1]/l;
+  const m=lv===1,k=m?.5:1,r=hash(A[0]*5.3+A[2]*2.9+TSEED),y=m?A[1]+(B[1]-A[1])*(.38+r*.14):B[1];
+  const px=A[0]+(B[0]-A[0])*k+(m?(r-.5)*.4:0),pz=A[2]+(B[2]-A[2])*k+(m?(hash(A[2]*3.7+A[0])-.5)*.4:0);
+  const sl=m?.5:.3,nl=Math.hypot(ox*sl,1,oz*sl),vc=vcol[v];
+  pos.push(px,y,pz);nor.push(ox*sl/nl,1/nl,oz*sl/nl);
+  if(m)col.push(vc[0]*.62+gc.r*.38,vc[1]*.62+gc.g*.38,vc[2]*.62+gc.b*.38);else col.push(gc.r,gc.g,gc.b);
+  id=pos.length/3-1;skm.set(key,id);return id;
  };
  const deco=[];
- const TV=v=>({p:vtop[v],c:vcol[v]}),BV=v=>({p:bot.get(v),c:[gc.r,gc.g,gc.b]});
+ 
  for(const w of walls){
-  tri(TV(w[0]),BV(w[0]),TV(w[1]));tri(TV(w[1]),BV(w[0]),BV(w[1]));
+  const t0=w[0],t1=w[1],m0=SK(t0,1),m1=SK(t1,1),b0=SK(t0,2),b1=SK(t1,2);
+  addTri(t0,t1,m0);addTri(t1,m1,m0);addTri(m0,m1,b0);addTri(m1,b1,b0);
   const A=vtop[w[0]],r=hash(A[0]*4.1+A[2]*2.3);
   if(r<.3)deco.push(oct(.18+r*.5,dk(T.rock),A[0]+w[2]*.5,A[1]-.4,A[2]+w[3]*.5,{s:[1.3,.8,1.1],r:[0,r*9,0]}));
  }
@@ -276,8 +283,8 @@ function sectionMesh(sx,sz){
   if(!P(Math.floor(x/CELL),Math.floor(z/CELL)))continue;
   if(!sx&&!sz&&Math.hypot(x,z)<2.7)continue;
   const h=terrH(x,z),k=n%10,r1=hash(sd+n*1.3+4),r2=hash(sd+n*4.1+7);
-  if(k<2)deco.push(box(.12+r1*.16,.08+r2*.05,.12+r2*.14,dk(T.rock),x,h+.04,z,{r:[0,r1*3,0]}));
-  else if(k===2)deco.push(oct(.16+r1*.2,dk(T.rock),x,h+.05,z,{s:[1.3,.7,1],r:[0,r2*6,0]}));
+  if(k<2)deco.push(oct(.1+r1*.12,dk(dk(dk(T.rock))),x,h+.03,z,{s:[1.4,.55,1.1],r:[0,r1*3,0]}));
+  else if(k===2)deco.push(oct(.16+r1*.2,dk(dk(dk(T.rock))),x,h+.05,z,{s:[1.3,.7,1],r:[0,r2*6,0]}));
   else if(k===3&&T.tr)deco.push(oct(.18+r1*.14,new THREE.Color(T.top).multiplyScalar(LD*(.9+r2*.5)).getHex(),x,h+.14,z,{s:[1.3,.9,1.3],r:[0,r2*6,0]}),oct(.12+r1*.1,new THREE.Color(T.top).multiplyScalar(LD*(1.2+r1*.5)).getHex(),x+.12,h+.2,z-.06,{s:[1,.9,1]}));
   else{
    const gc=new THREE.Color(T.top).multiplyScalar(LD*(1.1+r1*.9)).getHex();
