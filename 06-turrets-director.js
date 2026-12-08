@@ -299,6 +299,7 @@ const dayNum=d=>{d=d||new Date();return d.getFullYear()*10000+(d.getMonth()+1)*1
 function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const dr=()=>DRNG?DRNG():Math.random(),drr=(a,b)=>a+dr()*(b-a),dri=(a,b)=>Math.floor(drr(a,b+1)),dpick=a=>a[Math.floor(dr()*a.length)];
 function spawnGroup(bmul,bear,force){
+ const site=bear===undefined&&!force?pickSite():null;if(site)bmul=(bmul||1)*site.mul;
  const ratio=clamp(dps()/(12+G.t*.35),.85,1.35);
  let bud=(2.2+G.t/38)*ratio*(bmul||1);
  const av=[['hel',4,0],['fig',3,45],['drn',2.5,160],['bom',2,110],['ste',2,170],['dsr',1.6,210],['spc',1.5,240],['zep',1,330]].filter(a=>G.t>=a[2]);
@@ -309,7 +310,7 @@ function spawnGroup(bmul,bear,force){
   list.push(k);bud-=EN[k].cost;if(k==='drn')list.push(k);
  }
  if(!list.length)list.push('hel');
- const grp={alive:list.length,size:list.length,loss:G.losses},b=bear===undefined?drr(0,TAU):bear;
+ const grp={alive:list.length,size:list.length,loss:G.losses},b=site?site.ang+drr(-.22,.22):bear===undefined?drr(0,TAU):bear;
  list.forEach((k,i)=>{const a=b+(i-list.length/2)*.07+drr(-.03,.03),R=88+drr(0,10);spawnEnemy(k,Math.sin(a)*R+G.cc.x,Math.cos(a)*R+G.cc.z,grp)});
  announce(list,b);
 }
@@ -439,7 +440,7 @@ function step(dt){
    if(!G.demo&&s.hp<s.maxhp*.5&&Math.random()<dt*(s.hp<s.maxhp*.25?10:4))puff(s.x,s.y+1,s.z,1,1,s.hp<s.maxhp*.25?0xff6a3a:0x556070,.9,.9,-1.5,1.2);
   }
   for(let i=G.E.length-1;i>=0;i--)updEnemy(G.E[i],dt);
-  director(dt);updConvoy(dt);updTroops(dt);
+  director(dt);updConvoy(dt);updTroops(dt);updSites(dt);
   tickT-=dt;if(tickT<=0){tickT=.25;slowTick()}
   if(G.dome>0){G.dome-=dt;domeMesh.visible=G.dome>0;domeMesh.material.opacity=.1+.05*Math.sin(G.t*8)}
   for(const k in G.ab)if(G.ab[k]>0)G.ab[k]-=dt;
@@ -733,4 +734,87 @@ function updTroops(dt){
  for(let i=pi;i<tpost.length;i++)tpost[i].visible=false;
  let mi=0;for(const t of TROOPS){if(t.k==='snp'&&t.tg&&t.tg.alive&&t.tg.markT>G.t&&mi<markPool.length){const m=markPool[mi++],e=t.tg;m.visible=true;m.position.set(e.x,e.y,e.z);m.scale.setScalar(e.def.r*1.5+.4);m.rotation.z+=.06}}
  for(let i=mi;i<markPool.length;i++)markPool[i].visible=false;
+}
+
+
+/* ---------- enemy launch sites and the Strike Wing (fight back) ---------- */
+const SITE_R=104,WING_COST=120,WING_CD=40,SITE_NAMES=['A','B','C'];
+let SITES=[],WINGS=[],siteModel=null;
+G.wingCD=0;
+function sitesReset(){for(const s of SITES)scene.remove(s.g);for(const w of WINGS)for(const j of w.jets)scene.remove(j.g);SITES=[];WINGS=[];G.wingCD=0}
+function mkSiteModel(){
+ if(siteModel)return siteModel;
+ const P=[cyl(3.4,4,.5,12,0x23272f,0,.25,0),cyl(2.4,2.9,.3,12,0x30353f,0,.65,0),cyl(1.05,1.45,4.4,10,0x3a3f4a,0,3,0),cone(1.05,1.9,10,0x5a616e,0,6.1,0),cyl(1.5,1.5,.2,10,0xff4d4d,0,3.9,0,{glow:1}),cone(.22,1.1,6,0xff4d4d,0,7.5,0,{glow:1})];
+ for(const a of[0,1,2,3]){const x=Math.cos(a*1.5708+.78)*2.2,z=Math.sin(a*1.5708+.78)*2.2;P.push(box(.4,4,.4,0x2c3038,x,2.7,z),box(.9,.12,.12,0x454b57,x/2,4.3,z/2,{r:[0,-(a*1.5708+.78),0]}),box(.5,.5,.5,0x1c2026,x*1.25,.5,z*1.25))}
+ return siteModel=merge(P);
+}
+function initSites(){
+ if(!G.cc)return;
+ const b0=drr(0,TAU);
+ for(let i=0;i<3;i++){
+  const ang=b0+i*TAU/3+drr(-.25,.25),s={i,ang,x:G.cc.x+Math.sin(ang)*SITE_R,z:G.cc.z+Math.cos(ang)*SITE_R,lvl:1,maxhp:650,hp:650,sup:0,dead:0,hit:99,up:90+i*15,g:null};
+  const g=mkMesh(mkSiteModel(),true);g.scale.setScalar(2.1);g.position.set(s.x,GY+.4,s.z);g.rotation.y=ang;scene.add(g);s.g=g;SITES.push(s);
+ }
+}
+function siteStat(s){s.maxhp=500+150*s.lvl}
+function pickSite(){
+ if(!SITES.length)return null;let tot=0;const w=SITES.map(s=>{const v=s.dead?0:s.sup>0?.25:1+.15*s.lvl;tot+=v;return v});if(tot<=0)return null;
+ let r=dr()*tot;for(let i=0;i<SITES.length;i++){r-=w[i];if(r<=0){const s=SITES[i];s.mul=s.sup>0?.55:1+.1*(s.lvl-1);return s}}return null;
+}
+const wingGeo=()=>wingGeo._g||(wingGeo._g=merge([cone(.26,1.5,6,0x9aa4b2,0,0,.5,{r:[Math.PI/2,0,0]}),box(1.7,.06,.55,0x7b8594,0,0,-.05),box(.6,.05,.3,0x7b8594,0,.02,-.65),box(.06,.34,.3,0x7b8594,0,.15,-.62),box(.14,.14,.5,0xffb53d,0,0,-.85,{glow:1})]));
+function launchWing(i){
+ const s=SITES[i];if(!s||s.dead||G.wingCD>0||G.mode!=='play'||G.demo)return false;
+ if(G.credits<WING_COST){sfx('bad');return false}
+ G.credits-=WING_COST;G.wingCD=WING_CD;
+ const cc=G.cc,dx=s.x-cc.x,dz=s.z-cc.z,L=Math.hypot(dx,dz),ux=dx/L,uz=dz/L,jets=[];
+ for(let k=0;k<3;k++){
+  const g=mkMesh(wingGeo(),true);g.scale.setScalar(1.2);scene.add(g);
+  const off=(k-1)*2.4,back=Math.abs(k-1)*2.2;
+  jets.push({g,ox:-uz*off-ux*back,oz:ux*off-uz*back,fate:Math.random()<.14*s.lvl?'down':'ok',done:0});
+ }
+ WINGS.push({s,t:0,ux,uz,L,jets,sx:cc.x,sz:cc.z,hit:0});
+ sfx('alarm');note('Strike Wing launched at site '+SITE_NAMES[i],'g');return true;
+}
+function updWings(dt){
+ for(let wi=WINGS.length-1;wi>=0;wi--){
+  const w=WINGS[wi];w.t+=dt;const sp=24,d=w.t*sp;let alive=0;
+  for(const j of w.jets){
+   if(j.done===2)continue;alive++;
+   const x=w.sx+w.ux*d+j.ox,z=w.sz+w.uz*d+j.oz,y=9+Math.sin(w.t*2+j.ox)*.3;
+   j.g.position.set(x,y,z);j.g.rotation.set(0,Math.atan2(w.ux,w.uz),Math.sin(w.t*3)*.12);
+   if(j.fate==='down'&&!j.done&&d>w.L*.62){j.done=2;fireball(x,y,z,3.2,.7);smokeBall(x,y,z,3,1.4);puff(x,y,z,10,5,0xffb040,.6,.6);scene.remove(j.g);note('Wing aircraft shot down','w');continue}
+   if(!j.done&&d>w.L-2){
+    j.done=1;const S=w.s;
+    for(let q=0;q<3;q++)fireball(S.x+rnd(-2.5,2.5),GY+rnd(1,4.5),S.z+rnd(-2.5,2.5),rnd(2.6,4.4),rnd(.6,1));
+    smokeBall(S.x,GY+3,S.z,5,2.4);addShake(S.x,S.z,.6);sfx('boom');puff(S.x,GY+2,S.z,16,6,0xffb040,.7,.8);
+    if(!S.dead)siteHit(S,150);
+   }
+   if(d>w.L+36){j.done=2;scene.remove(j.g)}
+  }
+  if(!alive){WINGS.splice(wi,1)}
+ }
+}
+function siteHit(S,dmg){
+ S.hp-=dmg;S.hit=0;S.sup=Math.max(S.sup,40);
+ if(S.hp<=0&&!S.dead){
+  S.dead=150;S.hp=0;S.g.visible=false;S.sup=0;
+  for(let q=0;q<8;q++)fireball(S.x+rnd(-4,4),GY+rnd(.5,5),S.z+rnd(-4,4),rnd(3,6),rnd(.8,1.4));
+  smokeBall(S.x,GY+3,S.z,8,4);addShake(S.x,S.z,1);
+  G.credits+=150;addScore(300);toast('LAUNCH SITE '+SITE_NAMES[S.i]+' DESTROYED +150');note('Launch site '+SITE_NAMES[S.i]+' destroyed','g');
+  if(SITES.every(s=>s.dead)){addScore(500);toast('AIR CORRIDOR CLEAR +500');note('All launch sites down','g')}
+ }
+}
+function updSites(dt){
+ if(G.demo||G.mode!=='play'){return}
+ if(!SITES.length)initSites();
+ G.wingCD=Math.max(0,G.wingCD-dt);
+ for(const s of SITES){
+  s.hit+=dt;if(s.sup>0)s.sup-=dt;
+  if(s.dead){s.dead-=dt;if(s.dead<=0){s.dead=0;s.lvl=Math.max(1,s.lvl-1);siteStat(s);s.hp=s.maxhp*.6;s.g.visible=true;note('Launch site '+SITE_NAMES[s.i]+' rebuilt','w')}continue}
+  s.up-=dt;if(s.up<=0){s.up=100;if(s.lvl<6){s.lvl++;const f=s.hp/s.maxhp;siteStat(s);s.hp=s.maxhp*f}}
+  if(s.hit>20&&s.hp<s.maxhp)s.hp=Math.min(s.maxhp,s.hp+s.maxhp*.015*dt);
+  const gl=s.sup>0?0x8a95a8:0xff4d4d;lampAdd(s.x,GY+6,s.z,gl,s.sup>0?.6:1.6,22);
+  if(s.g.userData.glow)s.g.userData.glow.visible=s.sup<=0||Math.floor(G.t*3)%2===0;
+ }
+ updWings(dt);
 }

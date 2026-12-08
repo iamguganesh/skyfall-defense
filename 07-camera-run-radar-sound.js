@@ -271,7 +271,7 @@ function clearWorld(){
 }
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function newRun(demo){
- clearWorld();const dly=DAILY&&!demo;TSEED=dly?(dayNum()*7%997)+1:(Math.random()*997|0)+1;DRNG=dly?mulberry(dayNum()):null;cvReset();troopsReset();
+ clearWorld();const dly=DAILY&&!demo;TSEED=dly?(dayNum()*7%997)+1:(Math.random()*997|0)+1;DRNG=dly?mulberry(dayNum()):null;cvReset();troopsReset();sitesReset();
  Object.assign(G,{t:0,score:0,kills:0,earned:0,losses:0,dome:0,boss:0,storm:0,meteor:0,mT:0,pf:1,gen:6,use:0,radR:38,radAcc:0,radLv:0,dealt:{k:0,m:0,e:0},adapt:{k:0,m:0,e:0},ab:{dome:0,emp:0,strike:0,fix:0},armed:false,
   evLast:'',evNext:70,next:demo?2:6,bossNext:330,minute:0,adNext:150,chP:{},chDone:{},noRep:0,noLoss:0,bestStreak:0,strong:{hp:0,n:'None'},newBP:[],stageMax:1,bossKills:0,rpGain:0,sel:null,place:null,tab:0,expand:false,paused:false,demo,daily:dly});
  const un=CH.filter(c=>!SV.chal[c.id]),dn=CH.filter(c=>SV.chal[c.id]);G.ch=shuffle(un).concat(shuffle(dn)).slice(0,3).map(c=>c.id);
@@ -347,6 +347,7 @@ function drawRadar(ts){
   else if(tier===2){rx.fillStyle=e.def.pf===1||e.def.pf===3?'#ff6a4d':e.def.r>2.4?'#ffb53d':'#7f9bff';rx.fillRect(px-3.5,py-3.5,7,7)}
   else{rx.fillStyle=BCOL[e.k];blip(px,py,e.k,5)}
  }
+ for(const s of SITES){const dx=s.x-cc.x,dz=s.z-cc.z,d=Math.hypot(dx,dz)||1,ux=dx/d*R*.96,uz=dz/d*R*.96,sx=ux*cy-uz*sy,sy2=-ux*sy-uz*cy,px=C+sx*sc,py=C-sy2*sc;rx.fillStyle=s.dead?'#4a5566':s.sup>0?'#9fb0c8':'#ff4d4d';rx.beginPath();rx.arc(px,py,8,0,TAU);rx.fill();rx.fillStyle='#050810';rx.font='bold 10px sans-serif';rx.textAlign='center';rx.fillText(SITE_NAMES[s.i],px,py+3.5)}
  if(CV&&CV.alive){let dx=CV.x-cc.x,dz=CV.z-cc.z,d=Math.hypot(dx,dz)||1;if(d>R){dx*=R/d;dz*=R/d}const sx=dx*cy-dz*sy,sy2=-dx*sy-dz*cy,px=C+sx*sc,py=C-sy2*sc;rx.fillStyle='#ffb53d';rx.fillRect(px-5,py-5,10,10);rx.strokeStyle='#fff';rx.lineWidth=1.5;rx.strokeRect(px-5,py-5,10,10)}
 }
 /* ---------- main loop with adaptive quality ---------- */

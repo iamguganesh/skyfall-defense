@@ -42,6 +42,7 @@ const MB={
   +li('rpt',RCOL[2],'Auto-Repair Tower (research it first)','Locked until you research it on the home screen. Once built, it fixes damaged buildings in its range by itself: about 3 seconds each, and it spends credits. No tapping.')
   +li('col',RCOL[3],'CONVOY tab','Every minute or so a supply truck drives the road to your base. Enemies hunt it. If it arrives you get credits, if it dies you get nothing. Spend credits on ARMOR (health), CARGO (more credits) and GUNS (it shoots back).')
   +li('col',RCOL[1],'TROOPS tab','Repairer: heals damaged buildings slowly, free. Missile Team: gunner plus two loaders, homing missiles. Gun Crew: fast fire from behind sandbags. Sniper: long range, marks targets so all damage on them rises 25%. Tap a troop to select it, then tap land to make it stand there. SAME TYPE and ALL select more. Troop limit starts at 30.')
+  +li('col',RCOL[1],'STRIKE tab','Enemy waves launch from three sites (A, B, C) shown on the radar rim. Pay to send the Strike Wing at a site: it cuts that direction\'s waves for a while, and two strikes destroy it. Sites rebuild and grow stronger over time.')
   +li('snt',RCOL[2],'Sentinel Launcher (research it first)','A heavy missile tower. It fires by itself. Tap it and choose MANUAL to take control: the view drops to ground level, drag to aim, hold FIRE. The crosshair turns red on a lock. EXIT returns it to auto.')
   +li('boo',RCOL[2],'LAND tab','Tap a green tile on the map to buy more land. More land means more room for buildings.')
   +S('WATCHING THE FIGHT')

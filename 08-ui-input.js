@@ -69,13 +69,13 @@ function renderChalMini(){
  el.innerHTML='<div class="sec">ACTIVE CHALLENGES</div>'+G.ch.map(id=>{const c=CH.find(x=>x.id===id),p=Math.min(c.g,Math.floor(G.chP[c.k]||0)),d=G.chDone[id];return`<div class="li" style="margin-bottom:4px;padding:6px 10px"><div class="t"><b class="${d?'done':''}">${c.n}${d?' ✓':''}</b><span>${c.d} (${p}/${c.g})</span></div></div>`}).join('');
 }
 /* ---------- bottom panel ---------- */
-const TABS=['ATTACK','DEFENSE','SUPPORT','UPGRADE','LAND','CONVOY','TROOPS'];
+const TABS=['ATTACK','DEFENSE','SUPPORT','UPGRADE','LAND','CONVOY','TROOPS','STRIKE'];
 function cardHTML(t,v,locked){
  const b=ST[t],r=v?VAR[v].r:0,cost=structCost(t,v);
  return`<button class="card${locked?' no':''}" data-a="${locked?'lock':'build'}" data-t="${t}" data-v="${v||''}" ${locked?'':`data-cost="${cost}"`} style="--rc:${RCOL[r]}">${ic(t)}<div style="min-height:26px">${v?VAR[v].n:b.n}</div>${locked?'<div class="c" style="color:var(--dim)">LOCKED</div>':`<div class="c">${cost}</div>`}<div class="r">${RAR[r].toUpperCase()}</div></button>`;
 }
 function renderBuild(){
- let h='<div class="tabs">'+TABS.map((n,i)=>`<button class="tab${G.tab===i?' on':''}" data-a="tab" data-i="${i}">${n}</button>`).join('')+'</div>';
+ let h='<div class="tabs">'+TABS.map((n,i)=>`<button class="tab${G.tab===i?' on':''}" data-a="tab" data-i="${i}" style="font-size:10px;letter-spacing:.2px;padding:6px 1px">${n}</button>`).join('')+'</div>';
  if(G.tab<3){
   h+='<div class="cards">';
   for(const t of Object.keys(ST))if(ST[t].cat===G.tab){
@@ -92,6 +92,11 @@ function renderBuild(){
  }else if(G.tab===5){
   h+=`<div class="pn chamf" style="padding:6px 9px;font-size:13px;min-width:150px">Supply convoy<br><span style="color:var(--am)">Pays ${cvPay()}</span> per delivery<br>Hull ${cvHP()}${CVS.lv.g?' · Dmg '+cvDmg():''}<br><span style="color:var(--dim)">Delivered ${CVS.done} · Lost ${CVS.lost}</span></div><div class="cards">`;
   for(const k in CVU){const u=CVU[k],lv=CVS.lv[k];h+=`<button class="card" data-a="cvup" data-k="${k}" style="--rc:#ffb53d"><div style="min-height:26px">${u.n} L${lv}</div>${lv>=5?'<div class="c">MAX</div>':`<div class="c">${u.c[lv]}</div>`}<div style="font-size:10px;color:var(--dim);max-width:92px">${u.d}</div></button>`}
+  h+='</div>';
+ }else if(G.tab===7){
+  h+=`<div class="pn chamf" style="padding:6px 9px;font-size:13px;min-width:150px">Strike Wing <b style="color:var(--am)">${G.wingCD>0?Math.ceil(G.wingCD)+'s':'READY'}</b><br><span style="color:var(--dim)">${WING_COST} credits per strike.<br>Hit a site to cut its waves.</span></div><div class="cards">`;
+  for(const s of SITES){const st=s.dead?'DESTROYED '+Math.ceil(s.dead)+'s':s.sup>0?'SUPPRESSED '+Math.ceil(s.sup)+'s':'ACTIVE',ok=!s.dead&&G.wingCD<=0;h+=`<button class="card${ok?'':' no'}" data-a="wing" data-i="${s.i}" ${ok?`data-cost="${WING_COST}"`:''} style="--rc:#ff4d4d;min-width:104px"><div style="min-height:22px">SITE ${SITE_NAMES[s.i]} · LV${s.lvl}</div><div style="height:5px;background:#1a2236;margin:3px 0"><div style="height:5px;width:${Math.round(100*s.hp/s.maxhp)}%;background:${s.dead?'#4a5566':'#ff4d4d'}"></div></div><div style="font-size:10px;color:var(--dim)">${st}</div></button>`}
+  if(!SITES.length)h+='<div style="color:var(--dim);padding:8px">Launch sites appear when the run starts.</div>';
   h+='</div>';
  }else if(G.tab===6){
   const l=G.tcl||0,ml=l>=TCAP_COST.length;
@@ -325,6 +330,7 @@ $('bottom').addEventListener('click',e=>{
  const b=e.target.closest('[data-a]');if(!b||G.mode!=='play')return;sfx('ui');const a=b.dataset.a;
  if(a==='tab'){G.tdep=null;G.tsel=[];G.tab=+b.dataset.i;G.expand=G.tab===4;expandGroup.visible=G.expand&&CAM.mode==='base';renderBuild();return}
  if(a==='cvup'){buyCv(b.dataset.k);renderBuild();return}
+ if(a==='wing'){launchWing(+b.dataset.i);renderBuild();return}
  if(a==='trn'){const k=b.dataset.k;if(k==='rep'){trainTroop('rep');renderBuild()}else{if(TR[k].cost>G.credits){sfx('bad');return}if(tUsed()+TR[k].sz>tCap()){toast('Troop limit reached.');sfx('bad');return}G.tdep={k};G.sel=null;G.place=null;refreshPanels()}return}
  if(a==='tcap'){buyTcap();renderBuild();return}
  if(a==='tcancel'){G.tdep=null;refreshPanels();return}
